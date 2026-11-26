@@ -46,7 +46,7 @@ install-deps:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    for pkg in podman libvirt virt-install; do
+    for pkg in podman skopeo libvirt virt-install; do
         if grep -q '^ID=fedora' /etc/os-release >/dev/null 2>&1; then
             sudo dnf install $pkg
         elif grep -q '^ID=ubuntu' /etc/os-release >/dev/null 2>&1; then
