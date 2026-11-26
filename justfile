@@ -3,6 +3,7 @@ import 'vars.just'
 set default-list := true
 
 output_dir := f"{{justfile_dir()}}/.output"
+keyfile_dir := f"{{justfile_dir()}}/keys"
 container_file := f"{{output_dir}}/Containerfile"
 recipe_file := f"{{justfile_dir()}}/recipes/recipe.yml"
 
@@ -31,6 +32,15 @@ _validate_image_exists:
              "Build it with 'just build-qcow2'."
         exit 1
     fi
+
+# Generate container image cosign keypair.
+[group('keys')]
+gen-keys-cosign:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    rm -f {{keyfile_dir}}/cosign.pub {{keyfile_dir}}/cosign.private
+    skopeo generate-sigstore-key --output-prefix {{keyfile_dir}}/cosign
 
 # Remove build directory and output files.
 [group('environment')]
