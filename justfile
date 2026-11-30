@@ -13,23 +13,23 @@ _init_output_dir:
 
     mkdir -p {{output_dir}}
 
-_validate_container_exists:
+_validate_container_exists name:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    if ! podman image exists localhost/{{image_name}}:latest; then
-        echo "ERROR: Container image 'localhost/{{image_name}}:latest' not found." \
-             "Build it with 'just build-container'."
+    if ! podman image exists "localhost/{{name}}:latest"; then
+        echo "ERROR: Container image 'localhost/{{name}}:latest' not found." \
+             "Build it first (see 'just --list')."
         exit 1
     fi
 
-_validate_image_exists:
+_validate_image_exists name:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    if [[ ! -f "{{output_dir}}/{{image_name}}.qcow2" ]]; then
-        echo "ERROR: qcow2 image {{output_dir}}/{{image_name}}.qcow2 not found." \
-             "Build it with 'just build-qcow2'."
+    if [[ ! -f "{{output_dir}}/{{name}}.qcow2" ]]; then
+        echo "ERROR: qcow2 image {{output_dir}}/{{name}}.qcow2 not found." \
+             "Build it first (see 'just --list')."
         exit 1
     fi
 
@@ -111,14 +111,14 @@ gen-containerfile: _init_output_dir
         -o /build/.output/Containerfile \
         /build/recipes/recipe.yml
 
-# Build bootc compatible container image from BlueBuild template recipes.
+# Build bootc compatible base container image from BlueBuild template recipes.
 [group('container')]
 build-container: _init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
 
     mkdir -p {{output_dir}}/bluebuild-storage
-    rm -f "{{output_dir}}/{{image_name}}-image.tar"
+    rm -f "{{output_dir}}/{{base_image_name}}-image.tar"
 
     podman run \
         --privileged \
@@ -129,29 +129,29 @@ build-container: _init_output_dir
         -w /build \
         {{bluebuild_image}} \
         -ec 'bluebuild build --build-driver podman --run-driver podman /build/recipes/recipe.yml &&
-            podman save -o /build/.output/{{image_name}}-image.tar localhost/{{image_name}}:latest'
+            podman save -o /build/.output/{{base_image_name}}-image.tar localhost/{{base_image_name}}:latest'
 
-    podman load -i "{{output_dir}}/{{image_name}}-image.tar"
+    podman load -i "{{output_dir}}/{{base_image_name}}-image.tar"
 
-# Run bootc container image interactively.
+# Run base bootc container image interactively.
 [group('container')]
-run-container: _validate_container_exists
+run-container: (_validate_container_exists base_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
-    podman run -it localhost/{{image_name}}:latest /bin/bash
+    podman run -it localhost/{{base_image_name}}:latest /bin/bash
 
-# Build a qcow2 image from the container image.
+# Build a qcow2 image from the base container image.
 [group('vm')]
-build-qcow2: _init_output_dir _validate_container_exists
+build-qcow2: _init_output_dir (_validate_container_exists base_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
     # image-builder container needs to be run as root, non-root image storage DB
     # conflicts with root one when mounted inside image-builder image.
     podman image scp \
-        "$USER@localhost::localhost/{{image_name}}:latest" \
-        "root@localhost::localhost/{{image_name}}:latest"
+        "$USER@localhost::localhost/{{base_image_name}}:latest" \
+        "root@localhost::localhost/{{base_image_name}}:latest"
 
     # Rootless builds are supported by image-builder via `--in-vm` flag, but
     # currently fail on Fedora hosts enforcing SELinux.
@@ -167,28 +167,28 @@ build-qcow2: _init_output_dir _validate_container_exists
         -v "/var/lib/containers/storage:/var/lib/containers/storage" \
         {{osbuild_image}} \
         build \
-        --bootc-ref "localhost/{{image_name}}:latest" \
+        --bootc-ref "localhost/{{base_image_name}}:latest" \
         --bootc-build-ref "{{build_image}}" \
         --bootc-default-fs btrfs \
         --output-dir "/output" \
-        --output-name "{{image_name}}.qcow2" \
+        --output-name "{{base_image_name}}.qcow2" \
         qcow2
 
     sudo chown -R $USER:$USER {{output_dir}}
 
-# Boot a qcow2 image in a QEMU VM.
+# Boot the base qcow2 image in a QEMU VM.
 [group('vm')]
-create-vm: _validate_image_exists
+create-vm: (_validate_image_exists uki_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
     virt-install \
         --connect="qemu:///session" \
-        --name "{{image_name}}" \
+        --name "{{base_image_name}}" \
         --os-variant "generic" \
         --vcpus "4" \
         --memory "4096" \
-        --disk "size=20,backing_store={{output_dir}}/{{image_name}}.qcow2" \
+        --disk "size=20,backing_store={{output_dir}}/{{base_image_name}}.qcow2" \
         --network default \
         --import \
         --graphics spice \

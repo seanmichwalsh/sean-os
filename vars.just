@@ -4,4 +4,5 @@ osbuild_image := "ghcr.io/osbuild/image-builder@sha256:66851f5ab08495b189334fb61
 build_image := "quay.io/fedora/fedora-bootc@sha256:2342f957281b061919c48a12227f9cd04f2d9825d17629fd914083aaa672002c"
 
 # Custom image metadata.
-image_name := "sean-os"
+base_image_name := "sean-os-base"
+uki_image_name := "sean-os"

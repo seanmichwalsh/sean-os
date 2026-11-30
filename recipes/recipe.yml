@@ -1,5 +1,5 @@
 ---
-name: sean-os
+name: sean-os-base
 description: My custom OS
 
 base-image: ghcr.io/secureblue/silverblue-main-hardened
