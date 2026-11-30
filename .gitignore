@@ -1,5 +1,8 @@
 cosign.key
 cosign.private
+PK.key
+KEK.key
+db.key
 /Containerfile
 *.iso
 *.iso-CHECKSUM
