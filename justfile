@@ -56,15 +56,29 @@ install-deps:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    for pkg in podman skopeo libvirt virt-install; do
-        if grep -q '^ID=fedora' /etc/os-release >/dev/null 2>&1; then
-            sudo dnf install $pkg
-        elif grep -q '^ID=ubuntu' /etc/os-release >/dev/null 2>&1; then
-            sudo apt install $pkg
-        else
-            echo "ERROR: Only Fedora and Ubuntu are supported as build environments."
+    arch="unknown"
+    if grep -q '^ID=fedora' /etc/os-release >/dev/null 2>&1; then
+        arch="fedora"
+        # Enable sbctl COPR. Fedora-only, used in local secureboot keygen flows,
+        # not in CI.
+        sudo dnf copr enable chenxiaolong/sbctl
+    elif grep -q '^ID=ubuntu' /etc/os-release >/dev/null 2>&1; then
+        arch="ubuntu"
+    fi
+
+    for pkg in libvirt podman sbctl skopeo virt-install; do
+        case $arch in
+        "fedora")
+            sudo dnf install -y $pkg
+            ;;
+        "ubuntu")
+            sudo apt install -y $pkg
+            ;;
+        *)
+            echo "ERROR: Only Fedora and Ubuntu are supported build environments."
             exit 1
-        fi
+            ;;
+        esac
     done
     echo "All dependencies installed."
 
