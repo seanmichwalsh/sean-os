@@ -39,8 +39,19 @@ gen-keys-cosign:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    rm -f {{keyfile_dir}}/cosign.pub {{keyfile_dir}}/cosign.private
-    skopeo generate-sigstore-key --output-prefix {{keyfile_dir}}/cosign
+    rm -f {{keyfile_dir}}/cosign
+    mkdir -p {{keyfile_dir}}/cosign
+    skopeo generate-sigstore-key --output-prefix {{keyfile_dir}}/cosign/cosign
+
+# Generate secure boot PK, KEK, and DB keys / certs.
+[group('keys')]
+gen-keys-secureboot:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    rm -rf {{keyfile_dir}}/PK {{keyfile_dir}}/KEK {{keyfile_dir}}/db
+    sudo sbctl create-keys --disable-landlock --export {{keyfile_dir}}
+    sudo chown -R "$USER:$USER" {{keyfile_dir}}
 
 # Remove build directory and output files.
 [group('environment')]
