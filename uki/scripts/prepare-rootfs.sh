@@ -9,16 +9,9 @@ set -euxo pipefail
 systemd_ver=$(rpm -q --qf '%{VERSION}-%{RELEASE}' systemd)
 dnf install -y "systemd-boot-unsigned-${systemd_ver}" fsverity-utils
 
-# Remove legacy rpm-ostree tooling and packages that conflict with systemd-boot.
-dnf remove -y \
-    bootupd \
-    os-prober \
-    gnome-software-rpm-ostree \
-    plasma-discover-rpm-ostree
-
-# Remove additional legacy rpm-ostree tooling. Required packages 'tuned' /
-# 'tuned-ppd' conditionally pull rpm-ostree if invoked from a bootc system, so
-# remove them with rpm --no-deps for now.
+# Remove legacy rpm-ostree tooling. Required packages 'tuned' / 'tuned-ppd'
+# conditionally pull rpm-ostree if invoked from a bootc system, so remove them
+# with rpm --no-deps for now.
 rpm -e --nodeps \
     rpm-ostree \
     rpm-ostree-libs
@@ -35,6 +28,13 @@ rpm -e --nodeps \
     grub2-tools-minimal \
     shim-ia32 \
     shim-x64
+
+# Remove additional legacy rpm-ostree and systemd-boot conflicting packages.
+dnf remove -y \
+    bootupd \
+    os-prober \
+    gnome-software-rpm-ostree \
+    plasma-discover-rpm-ostree
 
 dnf clean all
 rm -vrf /usr/lib/bootupd
