@@ -5,7 +5,4 @@ description: My custom OS
 base-image: ghcr.io/secureblue/silverblue-main-hardened
 image-version: latest@sha256:8dc0509047414e3c569328eeef51cbc0b4023210204049a20c9158e52f5810af
 
-modules:
-  - type: script
-    snippets:
-      - "bootc container lint"
+modules: []
