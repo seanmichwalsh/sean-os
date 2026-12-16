@@ -160,6 +160,7 @@ build-uki-container: _init_output_dir (_validate_container_exists base_image_nam
         --volume "$oci_dir:/run/oci-out" \
         --security-opt label=disable \
         --secret id=secureboot_key,src="{{keyfile_dir}}/db/db.key" \
+        --skip-unused-stages=false \
         -t "localhost/{{uki_image_name}}:latest" \
         "{{justfile_dir()}}"
 
