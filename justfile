@@ -4,6 +4,7 @@ set default-list := true
 
 output_dir := f"{{justfile_dir()}}/.output"
 keyfile_dir := f"{{justfile_dir()}}/keys"
+uki_dir := f"{{justfile_dir()}}/uki"
 container_file := f"{{output_dir}}/Containerfile"
 recipe_file := f"{{justfile_dir()}}/recipes/recipe.yml"
 
@@ -113,7 +114,7 @@ gen-containerfile: _init_output_dir
 
 # Build bootc compatible base container image from BlueBuild template recipes.
 [group('container')]
-build-container: _init_output_dir
+build-base-container: _init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -133,13 +134,50 @@ build-container: _init_output_dir
 
     podman load -i "{{output_dir}}/{{base_image_name}}-image.tar"
 
-# Run base bootc container image interactively.
+# Build sealed, secure boot-signed UKI image from the BlueBuild base image.
 [group('container')]
-run-container: (_validate_container_exists base_image_name)
+build-uki-container: _init_output_dir (_validate_container_exists base_image_name)
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    for f in "{{keyfile_dir}}/db/db.key" "{{keyfile_dir}}/db/db.pem" \
+             "{{keyfile_dir}}/KEK/KEK.pem" "{{keyfile_dir}}/PK/PK.pem"; do
+        if [[ ! -f "$f" ]]; then
+            echo "ERROR: Secure Boot key/cert '$f' not found." \
+                 "Generate keys with 'just gen-keys-secureboot'."
+            exit 1
+        fi
+    done
+
+    oci_dir="{{output_dir}}/uki-oci"
+    rm -rf "$oci_dir"
+    mkdir -p "$oci_dir"
+
+    podman build \
+        -f "{{uki_dir}}/Containerfile" \
+        --build-arg CHUNKAH_IMAGE="{{chunkah_image}}" \
+        --build-arg CHUNKAH_BUST="$(date +%s)" \
+        --volume "$oci_dir:/run/oci-out" \
+        --security-opt label=disable \
+        --secret id=secureboot_key,src="{{keyfile_dir}}/db/db.key" \
+        -t "localhost/{{uki_image_name}}:latest" \
+        "{{justfile_dir()}}"
+
+# Run base bootc image interactively.
+[group('container')]
+run-base-container: (_validate_container_exists base_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
     podman run -it localhost/{{base_image_name}}:latest /bin/bash
+
+# Run sealed, secure boot-signed UKI image interactively.
+[group('container')]
+run-uki-container: (_validate_container_exists uki_image_name)
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    podman run -it localhost/{{uki_image_name}}:latest /bin/bash
 
 # Build a qcow2 image from the base container image.
 [group('vm')]

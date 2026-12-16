@@ -1,0 +1,4 @@
+# Set default root filesystem type.
+# Can be overridden by bootc or image-builder CLI.
+[install.filesystem.root]
+type = "btrfs"

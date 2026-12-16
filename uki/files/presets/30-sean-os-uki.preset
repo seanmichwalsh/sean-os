@@ -1,0 +1,3 @@
+# Enable bootc's own update units (replacing rpm-ostree's).
+enable bootc-status.service
+enable bootc-upgrade.timer

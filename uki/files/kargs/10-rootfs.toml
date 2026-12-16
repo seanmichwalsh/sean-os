@@ -1,0 +1,8 @@
+# Kernel arguments that manipulate base rootfs.
+
+kargs = [
+  # Root partition must be writeable to host composefs state.
+  "rw",
+  # Set BTRFS to mount root with compression.
+  "rootflags=compress=zstd:1",
+]

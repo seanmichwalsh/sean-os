@@ -1,0 +1,10 @@
+# Kernel arguments related to Plymouth GUI boot screen.
+
+kargs = [
+  # Suppress most startup log messages.
+  "quiet",
+  # Enable logo splash screen.
+  "splash",
+  # Disable default 90s device timeout, which can interrupt LUKS unlock.
+  "systemd.default_device_timeout_sec=0",
+]

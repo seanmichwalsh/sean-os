@@ -1,0 +1,3 @@
+# Set default bootloader to systemd-boot.
+[install]
+bootloader = "systemd"

@@ -1,0 +1,13 @@
+# Kernel arguments related to TPM.
+
+# Copied from Secureblue, temporarily mask non-essential TPM and PCR systemd
+# services that fail or loop boot on UKI systems that use PCR-signed policy:
+# - https://github.com/systemd/systemd/issues/40159 and
+# - https://github.com/systemd/systemd/issues/40485.
+kargs = [
+  "rd.systemd.mask=systemd-tpm2-setup-early.service",
+  "systemd.mask=systemd-tpm2-setup-early.service",
+  "systemd.mask=systemd-tpm2-setup.service",
+  "systemd.mask=systemd-pcrphase.service",
+  "systemd.mask=systemd-pcrproduct.service",
+]
