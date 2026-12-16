@@ -9,4 +9,3 @@ modules:
   - type: script
     snippets:
       - "bootc container lint"
-  - type: signing
