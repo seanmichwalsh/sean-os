@@ -40,7 +40,7 @@ gen-keys-cosign:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    rm -f {{keyfile_dir}}/cosign
+    rm -rf {{keyfile_dir}}/cosign
     mkdir -p {{keyfile_dir}}/cosign
     skopeo generate-sigstore-key --output-prefix {{keyfile_dir}}/cosign/cosign
 
