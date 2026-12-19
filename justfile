@@ -168,8 +168,11 @@ build-uki-container: _init_output_dir (_validate_container_exists base_image_nam
     #!/usr/bin/env bash
     set -euo pipefail
 
-    for f in "{{keyfile_dir}}/db/db.key" "{{keyfile_dir}}/db/db.pem" \
-             "{{keyfile_dir}}/KEK/KEK.pem" "{{keyfile_dir}}/PK/PK.pem"; do
+    secureboot_dir="{{keyfile_dir}}/secureboot"
+
+    for f in "$secureboot_dir/db/db.key" "$secureboot_dir/db/db.crt" \
+             "$secureboot_dir/db/db.auth" "$secureboot_dir/KEK/KEK.auth" \
+             "$secureboot_dir/PK/PK.auth"; do
         if [[ ! -f "$f" ]]; then
             echo "ERROR: Secure Boot key/cert '$f' not found." \
                  "Generate keys with 'just gen-keys-secureboot'."
@@ -187,7 +190,8 @@ build-uki-container: _init_output_dir (_validate_container_exists base_image_nam
         --build-arg CHUNKAH_BUST="$(date +%s)" \
         --volume "$oci_dir:/run/oci-out" \
         --security-opt label=disable \
-        --secret id=secureboot_key,src="{{keyfile_dir}}/db/db.key" \
+        --secret id=sb_db_key,src="$secureboot_dir/db/db.key" \
+        --secret id=sb_db_cert,src="$secureboot_dir/db/db.crt" \
         --skip-unused-stages=false \
         -t "localhost/{{uki_image_name}}:latest" \
         "{{justfile_dir()}}"

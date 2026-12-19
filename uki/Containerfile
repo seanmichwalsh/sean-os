@@ -28,17 +28,22 @@ RUN --mount=type=tmpfs,target=/run \
     --mount=type=bind,source=uki/scripts,target=/run/scripts \
     /run/scripts/rebuild-initramfs.sh
 
-# Copy public secure boot certs into the build image. If a key changes this
-# layer is invalidated, forcing signing with the new keys on rebuilds.
-COPY keys/PK/PK.pem keys/KEK/KEK.pem keys/db/db.pem /usr/share/sean-os/keys/
+# Copy signed secureboot signature lists to bootc install directory. Bootc will
+# copy them to ESP during install, and systemd-boot can enroll them on first
+# boot if UEFI is in setup mode.
+COPY keys/secureboot/PK/PK.auth \
+     keys/secureboot/KEK/KEK.auth \
+     keys/secureboot/db/db.auth \
+     /usr/lib/bootc/install/secureboot-keys/auto/
 
 # Sign systemd-boot in place with our DB key.
 RUN --mount=type=tmpfs,target=/run \
     --mount=type=tmpfs,target=/tmp \
-    --mount=type=secret,id=secureboot_key \
+    --mount=type=secret,id=sb_db_key \
+    --mount=type=secret,id=sb_db_cert \
     sbsign \
-        --key /run/secrets/secureboot_key \
-        --cert /usr/share/sean-os/keys/db.pem \
+        --key /run/secrets/sb_db_key \
+        --cert /run/secrets/sb_db_cert \
         --output /tmp/systemd-bootx64.efi \
         /usr/lib/systemd/boot/efi/systemd-bootx64.efi && \
     install -m 0644 /tmp/systemd-bootx64.efi \
@@ -89,7 +94,8 @@ RUN --mount=type=tmpfs,target=/run \
     --mount=type=bind,source=uki/scripts,target=/run/scripts \
     --mount=type=bind,from=rootfs,src=/,target=/run/target,ro \
     --mount=type=bind,from=rootfs-base,src=/kernel,target=/run/kernel,ro \
-    --mount=type=secret,id=secureboot_key \
+    --mount=type=secret,id=sb_db_key \
+    --mount=type=secret,id=sb_db_cert \
     /run/scripts/ukify.sh
 
 # Copy signed UKI (with fsverity digest hash as a boot param) to final image.

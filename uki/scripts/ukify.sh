@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build the sealed, secure boot signed UKI. Runs in a throwaway stage, with
 # inputs at the following mounts:
-#   /run/target                 - The re-chunked kernel-less rootfs
-#   /run/kernel/$kver/          - vmlinuz and initramfs
-#   /run/secrets/secureboot_key - Secure Boot DB private key
+#   /run/target            - The re-chunked kernel-less rootfs
+#   /run/kernel/$kver/     - vmlinuz and initramfs
+#   /run/secrets/sb_db_key - Secure Boot DB private key
 #
 # The final UKI is written to /out/$kver.efi.
 
@@ -11,8 +11,8 @@ set -euxo pipefail
 
 rootfs_dir=/run/target
 kernel_dir=/run/kernel
-db_key=/run/secrets/secureboot_key
-db_cert=/usr/share/sean-os/keys/db.pem
+db_key=/run/secrets/sb_db_key
+db_cert=/run/secrets/sb_db_cert
 out_dir=/out
 
 # Pin ukify to match the installed systemd that came from the base secureblue.
