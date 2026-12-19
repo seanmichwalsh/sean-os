@@ -50,7 +50,7 @@ gen-keys-secureboot:
     set -euo pipefail
 
     rm -rf "{{keyfile_dir}}/secureboot"
-    {{justfile_dir()}}/scripts/gen-secureboot-keys.sh \
+    {{keyfile_dir}}/scripts/gen-secureboot-keys.sh \
         --secureboot-dir "{{keyfile_dir}}/secureboot"
 
 # Remove build directory and output files.
