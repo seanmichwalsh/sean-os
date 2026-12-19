@@ -5,8 +5,7 @@ set default-list := true
 output_dir := f"{{justfile_dir()}}/.output"
 keyfile_dir := f"{{justfile_dir()}}/keys"
 uki_dir := f"{{justfile_dir()}}/uki"
-container_file := f"{{output_dir}}/Containerfile"
-recipe_file := f"{{justfile_dir()}}/recipes/recipe.yml"
+build_vm_dir := f"{{justfile_dir()}}/build-vm"
 
 _init_output_dir:
     #!/usr/bin/env bash
@@ -78,7 +77,10 @@ install-deps:
         arch="ubuntu"
     fi
 
-    for pkg in libvirt podman sbctl skopeo virt-install; do
+    fedora_pkgs="libvirt podman sbctl skopeo virt-install qemu-kvm qemu-img virtiofsd edk2-ovmf xz curl"
+    ubuntu_pkgs="libvirt-daemon-system podman sbctl skopeo virtinst qemu-system-x86 qemu-utils virtiofsd ovmf xz-utils curl"
+
+    for pkg in $([[ $arch == "ubuntu" ]] && echo "$ubuntu_pkgs" || echo "$fedora_pkgs"); do
         case $arch in
         "fedora")
             sudo dnf install -y $pkg
@@ -180,40 +182,44 @@ run-uki-container: (_validate_container_exists uki_image_name)
 
     podman run -it localhost/{{uki_image_name}}:latest /bin/bash
 
-# Build a qcow2 image from the base container image.
-[group('vm')]
-build-qcow2: _init_output_dir (_validate_container_exists base_image_name)
+# Download pinned Fedora CoreOS QCOW2 for build VM.
+_fetch-fcos-qcow2: _init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # image-builder container needs to be run as root, non-root image storage DB
-    # conflicts with root one when mounted inside image-builder image.
-    podman image scp \
-        "$USER@localhost::localhost/{{base_image_name}}:latest" \
-        "root@localhost::localhost/{{base_image_name}}:latest"
+    fcos_qcow2="{{output_dir}}/fedora-coreos-{{fcos_version}}.qcow2"
+    fcos_xz="${fcos_qcow2}.xz"
+    fcos_url="https://builds.coreos.fedoraproject.org/prod/streams/stable/builds/{{fcos_version}}/x86_64/fedora-coreos-{{fcos_version}}-qemu.x86_64.qcow2.xz"
 
-    # Rootless builds are supported by image-builder via `--in-vm` flag, but
-    # currently fail on Fedora hosts enforcing SELinux.
-    #
-    # Separate build image is required since image-builder defaults to using
-    # target image as the build container. Secureblue's container policy rejects
-    # transport layer of type 'containers-storage' entirely, which prevents the
-    # build container from loading target image as an overlay.
-    sudo podman run \
-        --privileged \
-        --rm \
-        -v "{{output_dir}}:/output" \
-        -v "/var/lib/containers/storage:/var/lib/containers/storage" \
-        {{osbuild_image}} \
-        build \
-        --bootc-ref "localhost/{{base_image_name}}:latest" \
-        --bootc-build-ref "{{build_image}}" \
-        --bootc-default-fs btrfs \
-        --output-dir "/output" \
-        --output-name "{{base_image_name}}.qcow2" \
-        qcow2
+    if [[ -f "$fcos_qcow2" ]]; then
+        echo "Fedora CoreOS {{fcos_version}} already downloaded."
+        exit 0
+    fi
 
-    sudo chown -R $USER:$USER {{output_dir}}
+    echo "Downloading Fedora CoreOS {{fcos_version}} for VM build..."
+    curl -fL --retry 3 -o "$fcos_xz" "$fcos_url"
+
+    if ! echo "{{fcos_sha256}}  $fcos_xz" | sha256sum -c -; then
+        rm -f "$fcos_xz"
+        echo "ERROR: Fedora CoreOS {{fcos_version}} qcow2 SHA256 mismatch."
+        exit 1
+    fi
+
+    xz -d "$fcos_xz"
+
+# Build a qcow2 image from the sealed UKI container image in a rootless VM.
+[group('vm')]
+build-qcow2: _init_output_dir (_validate_container_exists uki_image_name) _fetch-fcos-qcow2
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    rm -f "{{output_dir}}/{{uki_image_name}}.qcow2"
+
+    "{{build_vm_dir}}/run-build-vm.sh" \
+        --build-image "localhost/{{uki_image_name}}:latest" \
+        --output-qcow2 "{{output_dir}}/{{uki_image_name}}.qcow2" \
+        --disk-size 20G \
+        --vm-qcow2 "{{output_dir}}/fedora-coreos-{{fcos_version}}.qcow2"
 
 # Boot the base qcow2 image in a QEMU VM.
 [group('vm')]

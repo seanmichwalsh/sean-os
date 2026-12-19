@@ -1,0 +1,17 @@
+# Systemd oneshot service that runs our bootc qcow2 build script.
+
+[Unit]
+Description=Install bootc image to target disk
+# Extra-unit credentials are added to the initrd too, run only in real rootfs.
+ConditionPathExists=!/etc/initrd-release
+After=basic.target
+SuccessAction=poweroff-force
+FailureAction=poweroff-force
+
+[Service]
+Type=oneshot
+LoadCredential=install-qcow2.sh
+LoadCredential=image
+ExecStart=/bin/bash ${CREDENTIALS_DIRECTORY}/install-qcow2.sh
+StandardOutput=journal+console
+StandardError=journal+console
