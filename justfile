@@ -229,11 +229,12 @@ create-vm: (_validate_image_exists uki_image_name)
 
     virt-install \
         --connect="qemu:///session" \
-        --name "{{base_image_name}}" \
+        --name "{{uki_image_name}}" \
         --os-variant "generic" \
         --vcpus "4" \
         --memory "4096" \
-        --disk "size=20,backing_store={{output_dir}}/{{base_image_name}}.qcow2" \
+        --disk "size=20,backing_store={{output_dir}}/{{uki_image_name}}.qcow2" \
+        --boot uefi \
         --network default \
         --import \
         --graphics spice \
@@ -246,14 +247,14 @@ vm-commands:
     set -euo pipefail
 
     cat << EOF
-    virsh list          - Show available VMs
-    virsh start <vm>    - Boot target VM.
-    virsh shutdown <vm> - Gracefully shutdown target VM.
-    virsh destroy <vm>  - Hard shutdown target VM.
-    virsh reboot <vm>   - Gracefully reboot target VM.
-    virsh reset <vm>    - Hard reboot target VM.
-    virsh suspend <vm>  - Pause active VM without releasing its RAM state.
-    virsh resume <vm>   - Unpause target suspended VM.
-    virsh undefine <vm> - Destroy VM definition and release it from namespace.
-    virt-viewer <vm>    - Connect to graphical session for running target VM.
+    virsh list                  - Show available VMs
+    virsh start <vm>            - Boot target VM.
+    virsh shutdown <vm>         - Gracefully shutdown target VM.
+    virsh destroy <vm>          - Hard shutdown target VM.
+    virsh reboot <vm>           - Gracefully reboot target VM.
+    virsh reset <vm>            - Hard reboot target VM.
+    virsh suspend <vm>          - Pause active VM without releasing its RAM state.
+    virsh resume <vm>           - Unpause target suspended VM.
+    virsh undefine --nvram <vm> - Destroy VM definition and release it from namespace.
+    virt-viewer <vm>            - Connect to graphical session for running target VM.
     EOF
