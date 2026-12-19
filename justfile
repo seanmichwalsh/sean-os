@@ -233,11 +233,12 @@ create-vm: (_validate_image_exists uki_image_name)
     virt-install \
         --connect="qemu:///session" \
         --name "{{uki_image_name}}" \
+        --machine q35 \
         --os-variant "generic" \
         --vcpus "4" \
         --memory "4096" \
         --disk "size=20,backing_store={{output_dir}}/{{uki_image_name}}.qcow2" \
-        --boot uefi \
+        --boot "uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=yes,firmware.feature1.name=enrolled-keys,firmware.feature1.enabled=no" \
         --network default \
         --import \
         --graphics spice \
