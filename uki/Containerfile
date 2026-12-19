@@ -31,10 +31,12 @@ RUN --mount=type=tmpfs,target=/run \
 # Copy signed secureboot signature lists to bootc install directory. Bootc will
 # copy them to ESP during install, and systemd-boot can enroll them on first
 # boot if UEFI is in setup mode.
-COPY keys/secureboot/PK/PK.auth \
-     keys/secureboot/KEK/KEK.auth \
-     keys/secureboot/db/db.auth \
-     /usr/lib/bootc/install/secureboot-keys/auto/
+COPY keys/secureboot/sean/PK/sean-PK.auth \
+     /usr/lib/bootc/install/secureboot-keys/auto/PK.auth
+COPY keys/secureboot/sean/KEK/sean-KEK.auth \
+     /usr/lib/bootc/install/secureboot-keys/auto/KEK.auth
+COPY keys/secureboot/sean/db/sean-db.auth \
+     /usr/lib/bootc/install/secureboot-keys/auto/db.auth
 
 # Sign systemd-boot in place with our DB key.
 RUN --mount=type=tmpfs,target=/run \

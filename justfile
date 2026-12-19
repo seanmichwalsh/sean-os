@@ -49,38 +49,9 @@ gen-keys-secureboot:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    rm -rf {{keyfile_dir}}/secureboot
-    mkdir -p \
-        {{keyfile_dir}}/secureboot/PK \
-        {{keyfile_dir}}/secureboot/KEK \
-        {{keyfile_dir}}/secureboot/db
-
-    guid_file="{{keyfile_dir}}/secureboot/GUID.txt"
-    uuidgen --random > "$guid_file"
-
-    # arg_1: The key and associated certs to generate.
-    # arg_2: The parent key used to sign the generated key's certs.
-    gen_key_and_certs() {
-        key="$1"
-        sig_key="$2"
-        key_dir="{{keyfile_dir}}/secureboot/$key"
-        sig_key_dir="{{keyfile_dir}}/secureboot/$sig_key"
-
-        openssl req -newkey rsa:4096 -noenc -keyout "$key_dir/$key.key" \
-            -new -x509 -sha256 -days 3650 -subj "/CN=sean-os/" \
-            -out "$key_dir/$key.crt"
-        openssl x509 -outform DER -in "$key_dir/$key.crt" \
-            -out "$key_dir/$key.cer"
-        cert-to-efi-sig-list -g "$(cat $guid_file)" "$key_dir/$key.crt" \
-            "$key_dir/$key.esl"
-        sign-efi-sig-list -g "$(cat $guid_file)" -k "$sig_key_dir/$sig_key.key" \
-            -c "$sig_key_dir/$sig_key.crt" "$key" "$key_dir/$key.esl" \
-            "$key_dir/$key.auth"
-    }
-
-    gen_key_and_certs "PK" "PK"
-    gen_key_and_certs "KEK" "PK"
-    gen_key_and_certs "db" "KEK"
+    rm -rf "{{keyfile_dir}}/secureboot"
+    {{justfile_dir()}}/scripts/gen-secureboot-keys.sh \
+        --secureboot-dir "{{keyfile_dir}}/secureboot"
 
 # Remove build directory and output files.
 [group('environment')]
@@ -168,11 +139,13 @@ build-uki-container: _init_output_dir (_validate_container_exists base_image_nam
     #!/usr/bin/env bash
     set -euo pipefail
 
-    secureboot_dir="{{keyfile_dir}}/secureboot"
+    secureboot_dir="{{keyfile_dir}}/secureboot/sean"
 
-    for f in "$secureboot_dir/db/db.key" "$secureboot_dir/db/db.crt" \
-             "$secureboot_dir/db/db.auth" "$secureboot_dir/KEK/KEK.auth" \
-             "$secureboot_dir/PK/PK.auth"; do
+    for f in "$secureboot_dir/db/sean-db.key" \
+             "$secureboot_dir/db/sean-db.crt" \
+             "$secureboot_dir/db/sean-db.auth" \
+             "$secureboot_dir/KEK/sean-KEK.auth" \
+             "$secureboot_dir/PK/sean-PK.auth"; do
         if [[ ! -f "$f" ]]; then
             echo "ERROR: Secure Boot key/cert '$f' not found." \
                  "Generate keys with 'just gen-keys-secureboot'."
@@ -190,8 +163,8 @@ build-uki-container: _init_output_dir (_validate_container_exists base_image_nam
         --build-arg CHUNKAH_BUST="$(date +%s)" \
         --volume "$oci_dir:/run/oci-out" \
         --security-opt label=disable \
-        --secret id=sb_db_key,src="$secureboot_dir/db/db.key" \
-        --secret id=sb_db_cert,src="$secureboot_dir/db/db.crt" \
+        --secret id=sb_db_key,src="$secureboot_dir/db/sean-db.key" \
+        --secret id=sb_db_cert,src="$secureboot_dir/db/sean-db.crt" \
         --skip-unused-stages=false \
         -t "localhost/{{uki_image_name}}:latest" \
         "{{justfile_dir()}}"
