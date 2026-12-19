@@ -49,9 +49,38 @@ gen-keys-secureboot:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    rm -rf {{keyfile_dir}}/PK {{keyfile_dir}}/KEK {{keyfile_dir}}/db
-    sudo sbctl create-keys --disable-landlock --export {{keyfile_dir}}
-    sudo chown -R "$USER:$USER" {{keyfile_dir}}
+    rm -rf {{keyfile_dir}}/secureboot
+    mkdir -p \
+        {{keyfile_dir}}/secureboot/PK \
+        {{keyfile_dir}}/secureboot/KEK \
+        {{keyfile_dir}}/secureboot/db
+
+    guid_file="{{keyfile_dir}}/secureboot/GUID.txt"
+    uuidgen --random > "$guid_file"
+
+    # arg_1: The key and associated certs to generate.
+    # arg_2: The parent key used to sign the generated key's certs.
+    gen_key_and_certs() {
+        key="$1"
+        sig_key="$2"
+        key_dir="{{keyfile_dir}}/secureboot/$key"
+        sig_key_dir="{{keyfile_dir}}/secureboot/$sig_key"
+
+        openssl req -newkey rsa:4096 -noenc -keyout "$key_dir/$key.key" \
+            -new -x509 -sha256 -days 3650 -subj "/CN=sean-os/" \
+            -out "$key_dir/$key.crt"
+        openssl x509 -outform DER -in "$key_dir/$key.crt" \
+            -out "$key_dir/$key.cer"
+        cert-to-efi-sig-list -g "$(cat $guid_file)" "$key_dir/$key.crt" \
+            "$key_dir/$key.esl"
+        sign-efi-sig-list -g "$(cat $guid_file)" -k "$sig_key_dir/$sig_key.key" \
+            -c "$sig_key_dir/$sig_key.crt" "$key" "$key_dir/$key.esl" \
+            "$key_dir/$key.auth"
+    }
+
+    gen_key_and_certs "PK" "PK"
+    gen_key_and_certs "KEK" "PK"
+    gen_key_and_certs "db" "KEK"
 
 # Remove build directory and output files.
 [group('environment')]
@@ -70,15 +99,12 @@ install-deps:
     arch="unknown"
     if grep -q '^ID=fedora' /etc/os-release >/dev/null 2>&1; then
         arch="fedora"
-        # Enable sbctl COPR. Fedora-only, used in local secureboot keygen flows,
-        # not in CI.
-        sudo dnf copr enable chenxiaolong/sbctl
     elif grep -q '^ID=ubuntu' /etc/os-release >/dev/null 2>&1; then
         arch="ubuntu"
     fi
 
-    fedora_pkgs="libvirt podman sbctl skopeo virt-install qemu-kvm qemu-img virtiofsd edk2-ovmf xz curl"
-    ubuntu_pkgs="libvirt-daemon-system podman sbctl skopeo virtinst qemu-system-x86 qemu-utils virtiofsd ovmf xz-utils curl"
+    fedora_pkgs="libvirt podman skopeo virt-install qemu-kvm qemu-img virtiofsd edk2-ovmf xz curl efitools openssl"
+    ubuntu_pkgs="libvirt-daemon-system podman skopeo virtinst qemu-system-x86 qemu-utils virtiofsd ovmf xz-utils curl efitools openssl"
 
     for pkg in $([[ $arch == "ubuntu" ]] && echo "$ubuntu_pkgs" || echo "$fedora_pkgs"); do
         case $arch in
