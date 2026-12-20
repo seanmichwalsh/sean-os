@@ -1,6 +1,7 @@
 cosign.key
 cosign.private
 *.key
+keys/luks/*
 /Containerfile
 *.iso
 *.iso-CHECKSUM
