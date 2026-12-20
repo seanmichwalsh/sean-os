@@ -66,6 +66,17 @@ gen-keys-pcr:
             -out "$pcr_dir/PCR.key"
     openssl pkey -in "$pcr_dir/PCR.key" -pubout -out "$pcr_dir/PCR.pem"
 
+# Generate LUKS recovery phrase.
+[group('keys')]
+gen-keys-luks:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    luks_dir="{{keyfile_dir}}/luks"
+    rm -rf "$luks_dir"
+    mkdir -p "$luks_dir"
+    openssl rand -base64 32 > "$luks_dir/luks-recovery-passphrase"
+
 # Remove build directory and output files.
 [group('environment')]
 clean:
