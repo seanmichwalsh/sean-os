@@ -261,6 +261,7 @@ create-vm: (_validate_image_exists uki_image_name)
         --memory "4096" \
         --disk "size=20,backing_store={{output_dir}}/{{uki_image_name}}.qcow2" \
         --boot "uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=yes,firmware.feature1.name=enrolled-keys,firmware.feature1.enabled=no" \
+        --tpm backend.type=emulator,backend.version=2.0,model=tpm-tis \
         --network default \
         --import \
         --graphics spice \
