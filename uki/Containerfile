@@ -28,6 +28,9 @@ RUN --mount=type=tmpfs,target=/run \
     --mount=type=bind,source=uki/scripts,target=/run/scripts \
     /run/scripts/rebuild-initramfs.sh
 
+# systemd-cryptenroll searches here for PCR public keys automatically.
+COPY keys/pcr/PCR.pem /usr/lib/systemd/tpm2-pcr-public-key.pem
+
 # Copy signed secureboot signature lists to bootc install directory. Bootc will
 # copy them to ESP during install, and systemd-boot can enroll them on first
 # boot if UEFI is in setup mode.
@@ -96,6 +99,8 @@ RUN --mount=type=tmpfs,target=/run \
     --mount=type=bind,from=rootfs-base,src=/kernel,target=/run/kernel,ro \
     --mount=type=secret,id=sb_db_key \
     --mount=type=secret,id=sb_db_cert \
+    --mount=type=secret,id=pcr_key_priv \
+    --mount=type=secret,id=pcr_key_pub \
     /run/scripts/ukify.sh
 
 # Copy signed UKI (with fsverity digest hash as a boot param) to final image.

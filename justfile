@@ -153,7 +153,6 @@ build-uki-container: _init_output_dir (_validate_container_exists base_image_nam
     set -euo pipefail
 
     secureboot_dir="{{keyfile_dir}}/secureboot/sean"
-
     for f in "$secureboot_dir/db/sean-db.key" \
              "$secureboot_dir/db/sean-db.crt" \
              "$secureboot_dir/db/sean-db.auth" \
@@ -162,6 +161,14 @@ build-uki-container: _init_output_dir (_validate_container_exists base_image_nam
         if [[ ! -f "$f" ]]; then
             echo "ERROR: Secure Boot key/cert '$f' not found." \
                  "Generate keys with 'just gen-keys-secureboot'."
+            exit 1
+        fi
+    done
+
+    for f in "{{keyfile_dir}}/pcr/PCR.key" "{{keyfile_dir}}/pcr/PCR.pem"; do
+        if [[ ! -f "$f" ]]; then
+            echo "ERROR: PCR key '$f' not found." \
+                 "Generate keys with 'just gen-keys-pcr'."
             exit 1
         fi
     done
@@ -178,6 +185,8 @@ build-uki-container: _init_output_dir (_validate_container_exists base_image_nam
         --security-opt label=disable \
         --secret id=sb_db_key,src="$secureboot_dir/db/sean-db.key" \
         --secret id=sb_db_cert,src="$secureboot_dir/db/sean-db.crt" \
+        --secret id=pcr_key_priv,src="{{keyfile_dir}}/pcr/PCR.key" \
+        --secret id=pcr_key_pub,src="{{keyfile_dir}}/pcr/PCR.pem" \
         --skip-unused-stages=false \
         -t "localhost/{{uki_image_name}}:latest" \
         "{{justfile_dir()}}"
