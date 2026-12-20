@@ -13,6 +13,9 @@ COPY uki/files/install/ /usr/lib/bootc/install/
 COPY uki/files/dracut/ /usr/lib/dracut/dracut.conf.d/
 # Copy custom bootc policy files parsed by systemd.
 COPY uki/files/presets/ /usr/lib/systemd/system-preset/
+# Copy repart.d partitioning recipes to private directory. Not
+# /usr/lib/repart.d/, otherwise 'bootc install to-disk' picks it up.
+COPY uki/files/repart.d/ /usr/lib/sean-os/repart.d/
 
 # Tweak installed rootfs packages to support systemd-boot / fsverity.
 RUN --mount=type=tmpfs,target=/run \
