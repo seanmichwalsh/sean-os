@@ -53,6 +53,19 @@ gen-keys-secureboot:
     {{keyfile_dir}}/scripts/gen-secureboot-keys.sh \
         --secureboot-dir "{{keyfile_dir}}/secureboot"
 
+# Generate keypair for signing measurement checks expected in PCR 11.
+[group('keys')]
+gen-keys-pcr:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    pcr_dir="{{keyfile_dir}}/pcr"
+    rm -rf "$pcr_dir"
+    mkdir -p "$pcr_dir"
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
+            -out "$pcr_dir/PCR.key"
+    openssl pkey -in "$pcr_dir/PCR.key" -pubout -out "$pcr_dir/PCR.pem"
+
 # Remove build directory and output files.
 [group('environment')]
 clean:
