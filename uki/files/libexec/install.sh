@@ -64,7 +64,8 @@ if [[ $(tail -c 1 "${key_file}" | wc -l) -ne 0 ]]; then
     exit 1
 fi
 
-target=$(mktemp -d)
+# We can't use /tmp for tempdirs, since 'bootc install' mounts a fresh tmpfs.
+target=$(mktemp -d /run/sean-os-target.XXXXXX)
 
 cleanup() {
     set +e
