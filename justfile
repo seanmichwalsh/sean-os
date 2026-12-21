@@ -23,14 +23,14 @@ _validate_container_exists name:
         exit 1
     fi
 
-_validate_image_exists name:
+_validate_vm_exists name:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    if [[ ! -f "{{output_dir}}/{{name}}.qcow2" ]]; then
-        echo "ERROR: qcow2 image {{output_dir}}/{{name}}.qcow2 not found." \
-             "Build it first (see 'just --list')."
-        exit 1
+    if ! virsh list --all --name | grep '{{name}}'; then
+        echo "ERROR: libvirt VM '{{name}}' not found." \
+             "Create it first (see 'just --list')".
+         exit 1
     fi
 
 # Generate container image cosign keypair.
@@ -264,9 +264,35 @@ create-vm: _init_output_dir (_validate_container_exists uki_image_name) _fetch-f
         --output-dir "{{output_dir}}" \
         --disk-size 20
 
+# Boot a VM built from a sealed UKI.
+[group('vm')]
+launch-vm: (_validate_vm_exists uki_image_name)
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    virsh start "{{uki_image_name}}"
+    virt-viewer --connect qemu:///session "{{uki_image_name}}"
+
+# Shutdown a VM built from a sealed UKI.
+[group('vm')]
+shutdown-vm: (_validate_vm_exists uki_image_name)
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    virsh shutdown "{{uki_image_name}}"
+
+# Destroy a VM built from a sealed UKI.
+[group('vm')]
+destroy-vm: (_validate_vm_exists uki_image_name)
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    virsh destroy "{{uki_image_name}}"
+    virsh undefine --nvram --tpm --remove-all-storage "{{uki_image_name}}"
+
 # Show virsh commands used in VM lifecycle.
 [group('vm')]
-vm-commands:
+vm-cheatsheet:
     #!/usr/bin/env bash
     set -euo pipefail
 
