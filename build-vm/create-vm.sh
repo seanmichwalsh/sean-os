@@ -55,7 +55,6 @@ if [[ -z "${passphrase}" ]]; then
 fi
 
 work_dir=$(mktemp -d "${output_dir}/create-vm.XXXXXX")
-socket="${work_dir}/virtiofs.sock"
 overlay="${work_dir}/installer.qcow2"
 status_file="${work_dir}/status"
 log_file="${output_dir}/${name}-install.log"
@@ -71,7 +70,6 @@ cleanup() {
         virsh -c "${conn}" destroy "${name}"
         virsh -c "${conn}" undefine --nvram --tpm --remove-all-storage "${name}"
     fi
-    pkill -f "socket-path=${socket}"
     rm -rf "${work_dir}"
 }
 trap cleanup EXIT
@@ -109,25 +107,9 @@ done
 # installer.
 qemu-img create -q -f qcow2 -b "${installer_disk}" -F qcow2 "${overlay}"
 
-# Share host's unprivileged container storage directory with the VM guest over
-# virtiofsd socket. Run with 'podman unshare' to re-map ownership UIDs of shared
-# files from host UID to root UID from perspective of the VM guest.
-podman unshare /usr/libexec/virtiofsd \
-    --socket-path="${socket}" \
-    --shared-dir="$(podman info --format '{{.Store.GraphRoot}}')" \
-    --readonly \
-    --sandbox=none \
-    &
-
-# Block until virtiofsd socket exists.
-for _ in {1..100}; do
-    [[ -S "${socket}" ]] && break
-    sleep 0.1
-done
-if [[ ! -S "${socket}" ]]; then
-    echo "ERROR: virtiofsd socket '${socket}' did not appear." >&2
-    exit 1
-fi
+# Host's rootless container storage, shared read-only with the installer over
+# virtiofs.
+graph_root=$(podman info --format '{{.Store.GraphRoot}}')
 
 # Define and start the VM, booting the installer disk first. The target disk's
 # serial shows up as /dev/disk/by-id/virtio-target in the installer. Shared
@@ -144,7 +126,7 @@ virt-install \
     --disk "path=${overlay},format=qcow2,bus=virtio,boot.order=1" \
     --disk "size=${disk_size},format=qcow2,bus=virtio,serial=target,boot.order=2" \
     --import \
-    --filesystem "driver.type=virtiofs,source.socket=${socket},target.dir=host-storage" \
+    --filesystem "driver.type=virtiofs,source.dir=${graph_root},target.dir=host-storage,readonly=yes" \
     --memorybacking source.type=memfd,access.mode=shared \
     --sysinfo "${sysinfo}" \
     --channel "file,path=${status_file},target.type=virtio,target.name=status" \
