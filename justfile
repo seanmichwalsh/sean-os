@@ -98,8 +98,8 @@ install-deps:
         arch="ubuntu"
     fi
 
-    fedora_pkgs="libvirt podman skopeo virt-install qemu-kvm qemu-img virtiofsd edk2-ovmf xz curl efitools openssl"
-    ubuntu_pkgs="libvirt-daemon-system podman skopeo virtinst qemu-system-x86 qemu-utils virtiofsd ovmf xz-utils curl efitools openssl"
+    fedora_pkgs="libvirt podman skopeo virt-install qemu-kvm qemu-img virtiofsd edk2-ovmf xz curl efitools openssl virt-viewer swtpm swtpm-tools"
+    ubuntu_pkgs="libvirt-daemon-system podman skopeo virtinst qemu-system-x86 qemu-utils virtiofsd ovmf xz-utils curl efitools openssl virt-viewer swtpm swtpm-tools"
 
     for pkg in $([[ $arch == "ubuntu" ]] && echo "$ubuntu_pkgs" || echo "$fedora_pkgs"); do
         case $arch in
@@ -243,40 +243,26 @@ _fetch-fcos-qcow2: _init_output_dir
 
     xz -d "$fcos_xz"
 
-# Build a qcow2 image from the sealed UKI container image in a rootless VM.
+# Create a VM and install the sealed UKI image to it via installer image.
 [group('vm')]
-build-qcow2: _init_output_dir (_validate_container_exists uki_image_name) _fetch-fcos-qcow2
+create-vm: _init_output_dir (_validate_container_exists uki_image_name) _fetch-fcos-qcow2
     #!/usr/bin/env bash
     set -euo pipefail
 
-    rm -f "{{output_dir}}/{{uki_image_name}}.qcow2"
+    passphrase_file="{{keyfile_dir}}/luks/luks-recovery-passphrase"
+    if [[ ! -f "$passphrase_file" ]]; then
+        echo "ERROR: LUKS passphrase '$passphrase_file' not found." \
+             "Generate it with 'just gen-keys-luks'."
+        exit 1
+    fi
 
-    "{{build_vm_dir}}/run-build-vm.sh" \
-        --build-image "localhost/{{uki_image_name}}:latest" \
-        --output-qcow2 "{{output_dir}}/{{uki_image_name}}.qcow2" \
-        --disk-size 20G \
-        --vm-qcow2 "{{output_dir}}/fedora-coreos-{{fcos_version}}.qcow2"
-
-# Boot the base qcow2 image in a QEMU VM.
-[group('vm')]
-create-vm: (_validate_image_exists uki_image_name)
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    virt-install \
-        --connect="qemu:///session" \
+    "{{build_vm_dir}}/create-vm.sh" \
         --name "{{uki_image_name}}" \
-        --machine q35 \
-        --os-variant "generic" \
-        --vcpus "4" \
-        --memory "4096" \
-        --disk "size=20,backing_store={{output_dir}}/{{uki_image_name}}.qcow2" \
-        --boot "uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=yes,firmware.feature1.name=enrolled-keys,firmware.feature1.enabled=no" \
-        --tpm backend.type=emulator,backend.version=2.0,model=tpm-tis \
-        --network default \
-        --import \
-        --graphics spice \
-        --autoconsole graphical
+        --image "localhost/{{uki_image_name}}:latest" \
+        --installer-disk "{{output_dir}}/fedora-coreos-{{fcos_version}}.qcow2" \
+        --luks-passphrase-file "$passphrase_file" \
+        --output-dir "{{output_dir}}" \
+        --disk-size 20
 
 # Show virsh commands used in VM lifecycle.
 [group('vm')]

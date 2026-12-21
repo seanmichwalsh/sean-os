@@ -1,7 +1,7 @@
-# Systemd oneshot service that runs our bootc qcow2 build script.
+# Systemd oneshot service that installs sean-os to the VM's target disk.
 
 [Unit]
-Description=Install bootc image to target disk
+Description=Install sean-os to target disk
 # Extra-unit credentials are added to the initrd too, run only in real rootfs.
 ConditionPathExists=!/etc/initrd-release
 After=basic.target
@@ -10,8 +10,9 @@ FailureAction=poweroff-force
 
 [Service]
 Type=oneshot
-LoadCredential=install-qcow2.sh
+LoadCredential=install-sean-os.sh
 LoadCredential=image
-ExecStart=/bin/bash ${CREDENTIALS_DIRECTORY}/install-qcow2.sh
+LoadCredential=luks-passphrase
+ExecStart=/bin/bash ${CREDENTIALS_DIRECTORY}/install-sean-os.sh
 StandardOutput=journal+console
 StandardError=journal+console
