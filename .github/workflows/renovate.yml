@@ -1,0 +1,47 @@
+---
+name: Renovate
+
+on:
+  schedule:
+    # Runs at 6am daily, but renovate.json limits how often each dep is bumped.
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+# Renovate authenticates via GitHub app.
+permissions: {}
+
+concurrency:
+  group: renovate
+
+jobs:
+  renovate:
+    name: Update pinned dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Holds the app's private key. Only main can deploy to it, so workflows
+    # modified on other branches can't read the key.
+    environment: renovate
+
+    steps:
+      - name: Generate app token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
+        with:
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          permission-checks: read
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+          permission-statuses: write
+          permission-workflows: write
+
+      - name: Run Renovate
+        uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a  # v48.0.4
+        env:
+          RENOVATE_ONBOARDING: "false"
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+        with:
+          # yamllint disable-line rule:line-length
+          renovate-image: ghcr.io/renovatebot/renovate:45.48.2@sha256:68179876f7a3c315bebb893905f7db630953f6d06b8b74ea2f27751e21594f97
+          token: ${{ steps.app-token.outputs.token }}
