@@ -1,0 +1,31 @@
+---
+repos:
+  - repo: local
+    hooks:
+      - id: shellcheck
+        name: Shell lints
+        entry: shellcheck
+        language: system
+        types: [shell]
+        exclude_types: [zsh]
+        stages: [pre-commit]
+      - id: just
+        name: Justfile lints
+        # 'just' only accepts one justfile per invocation, and doesn't follow
+        # imports when checking formatting.
+        entry: bash -c 'rc=0; for f in "$@"; do just --fmt --check --justfile "$f" || rc=1; done; exit $rc' --
+        language: system
+        files: (^|/)(\.?justfile|[^/]+\.just)$
+        stages: [pre-commit]
+      - id: yamllint
+        name: YAML lints
+        entry: yamllint --strict
+        language: system
+        types: [yaml]
+        stages: [pre-commit]
+      - id: hadolint
+        name: Containerfile lints
+        entry: hadolint
+        language: system
+        types: [dockerfile]
+        stages: [pre-commit]

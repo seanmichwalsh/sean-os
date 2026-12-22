@@ -1,0 +1,6 @@
+---
+ignored:
+  # The base image is built locally, and is only ever tagged 'latest'.
+  - DL3007
+  # RUN steps are deliberately separate, each with its own mounts.
+  - DL3059
