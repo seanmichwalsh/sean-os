@@ -16,8 +16,6 @@ jobs:
         shell: bash --noprofile --norc -euo pipefail {0}
     permissions:
       contents: read
-      packages: write
-      id-token: write
 
     steps:
       - name: Checkout repo
