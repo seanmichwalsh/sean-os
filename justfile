@@ -16,6 +16,19 @@ init_output_dir:
     mkdir -p {{output_dir}}
 
 [private]
+validate_key_exists +keys:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    for key in {{keys}}; do
+        if [[ ! -f "{{keyfile_dir}}/$key" ]]; then
+            echo "ERROR: Key 'keys/$key' not found." \
+                 "Generate it first (see 'just --list')."
+            exit 1
+        fi
+    done
+
+[private]
 validate_container_exists name:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -137,45 +150,32 @@ build-image-base: init_output_dir
 
 # Build sealed, secure boot-signed UKI bootc image from BlueBuild base image.
 [group('container')]
-build-image-uki: init_output_dir (validate_container_exists base_image_name)
+build-image-uki: \
+        (validate_container_exists base_image_name) \
+        (validate_key_exists \
+            "secureboot/sean/db/sean-db.key" "secureboot/sean/db/sean-db.crt" \
+            "secureboot/sean/db/sean-db.auth" "secureboot/sean/KEK/sean-KEK.auth" \
+            "secureboot/sean/PK/sean-PK.auth" "pcr/PCR.key" "pcr/PCR.pem") \
+        init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
-
-    secureboot_dir="{{keyfile_dir}}/secureboot/sean"
-    for f in "$secureboot_dir/db/sean-db.key" \
-             "$secureboot_dir/db/sean-db.crt" \
-             "$secureboot_dir/db/sean-db.auth" \
-             "$secureboot_dir/KEK/sean-KEK.auth" \
-             "$secureboot_dir/PK/sean-PK.auth"; do
-        if [[ ! -f "$f" ]]; then
-            echo "ERROR: Secure Boot key/cert '$f' not found." \
-                 "Generate keys with 'just gen-keys-secureboot'."
-            exit 1
-        fi
-    done
-
-    for f in "{{keyfile_dir}}/pcr/PCR.key" "{{keyfile_dir}}/pcr/PCR.pem"; do
-        if [[ ! -f "$f" ]]; then
-            echo "ERROR: PCR key '$f' not found." \
-                 "Generate keys with 'just gen-keys-pcr'."
-            exit 1
-        fi
-    done
 
     oci_dir="{{output_dir}}/uki-oci"
     rm -rf "$oci_dir"
     mkdir -p "$oci_dir"
 
+    sb_dir="{{keyfile_dir}}/secureboot/sean"
+    pcr_dir="{{keyfile_dir}}/pcr"
     podman build \
         -f "{{uki_dir}}/Containerfile" \
         --build-arg CHUNKAH_IMAGE="{{chunkah_image}}" \
         --build-arg CHUNKAH_BUST="$(date +%s)" \
         --volume "$oci_dir:/run/oci-out" \
         --security-opt label=disable \
-        --secret id=sb_db_key,src="$secureboot_dir/db/sean-db.key" \
-        --secret id=sb_db_cert,src="$secureboot_dir/db/sean-db.crt" \
-        --secret id=pcr_key_priv,src="{{keyfile_dir}}/pcr/PCR.key" \
-        --secret id=pcr_key_pub,src="{{keyfile_dir}}/pcr/PCR.pem" \
+        --secret id=sb_db_key,src="$sb_dir/db/sean-db.key" \
+        --secret id=sb_db_cert,src="$sb_dir/db/sean-db.crt" \
+        --secret id=pcr_key_priv,src="$pcr_dir/PCR.key" \
+        --secret id=pcr_key_pub,src="$pcr_dir/PCR.pem" \
         --skip-unused-stages=false \
         -t "localhost/{{uki_image_name}}:latest" \
         "{{justfile_dir()}}"
@@ -216,17 +216,15 @@ fetch-fcos-qcow2: init_output_dir
 
 # Create a VM and install the sealed UKI image to it via installer image.
 [group('vm')]
-create-vm: init_output_dir (validate_container_exists uki_image_name) fetch-fcos-qcow2
+create-vm: \
+        (validate_container_exists uki_image_name) \
+        (validate_key_exists "luks/luks-recovery-passphrase") \
+        init_output_dir \
+        fetch-fcos-qcow2
     #!/usr/bin/env bash
     set -euo pipefail
 
     passphrase_file="{{keyfile_dir}}/luks/luks-recovery-passphrase"
-    if [[ ! -f "$passphrase_file" ]]; then
-        echo "ERROR: LUKS passphrase '$passphrase_file' not found." \
-             "Generate it with 'just gen-keys-luks'."
-        exit 1
-    fi
-
     "{{build_vm_dir}}/create-vm.sh" \
         --name "{{uki_image_name}}" \
         --image "localhost/{{uki_image_name}}:latest" \
