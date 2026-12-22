@@ -1,27 +1,27 @@
 import 'vars.just'
 
-set default-list := true
+set default-list
 
-output_dir := f"{{justfile_dir()}}/.output"
-recipe_dir := f"{{justfile_dir()}}/recipes"
-keyfile_dir := f"{{justfile_dir()}}/keys"
-uki_dir := f"{{justfile_dir()}}/uki"
-build_vm_dir := f"{{justfile_dir()}}/build-vm"
+output_dir := f"{{ justfile_dir() }}/.output"
+recipe_dir := f"{{ justfile_dir() }}/recipes"
+keyfile_dir := f"{{ justfile_dir() }}/keys"
+uki_dir := f"{{ justfile_dir() }}/uki"
+build_vm_dir := f"{{ justfile_dir() }}/build-vm"
 
 [private]
 init_output_dir:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    mkdir -p {{output_dir}}
+    mkdir -p {{ output_dir }}
 
 [private]
 validate_key_exists +keys:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    for key in {{keys}}; do
-        if [[ ! -f "{{keyfile_dir}}/$key" ]]; then
+    for key in {{ keys }}; do
+        if [[ ! -f "{{ keyfile_dir }}/$key" ]]; then
             echo "ERROR: Key 'keys/$key' not found." \
                  "Generate it first (see 'just --list')."
             exit 1
@@ -33,8 +33,8 @@ validate_container_exists name:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    if ! podman image exists "localhost/{{name}}:latest"; then
-        echo "ERROR: Container image 'localhost/{{name}}:latest' not found." \
+    if ! podman image exists "localhost/{{ name }}:latest"; then
+        echo "ERROR: Container image 'localhost/{{ name }}:latest' not found." \
              "Build it first (see 'just --list')."
         exit 1
     fi
@@ -44,8 +44,8 @@ validate_vm_exists name:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    if ! virsh list --all --name | grep '{{name}}'; then
-        echo "ERROR: libvirt VM '{{name}}' not found." \
+    if ! virsh list --all --name | grep '{{ name }}'; then
+        echo "ERROR: libvirt VM '{{ name }}' not found." \
              "Create it first (see 'just --list')".
          exit 1
     fi
@@ -56,9 +56,9 @@ gen-keys-cosign:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    rm -rf {{keyfile_dir}}/cosign
-    mkdir -p {{keyfile_dir}}/cosign
-    skopeo generate-sigstore-key --output-prefix {{keyfile_dir}}/cosign/cosign
+    rm -rf {{ keyfile_dir }}/cosign
+    mkdir -p {{ keyfile_dir }}/cosign
+    skopeo generate-sigstore-key --output-prefix {{ keyfile_dir }}/cosign/cosign
 
 # Generate secure boot PK, KEK, and DB keys / certs.
 [group('keys')]
@@ -66,9 +66,9 @@ gen-keys-secureboot:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    rm -rf "{{keyfile_dir}}/secureboot"
-    {{keyfile_dir}}/scripts/gen-secureboot-keys.sh \
-        --secureboot-dir "{{keyfile_dir}}/secureboot"
+    rm -rf "{{ keyfile_dir }}/secureboot"
+    {{ keyfile_dir }}/scripts/gen-secureboot-keys.sh \
+        --secureboot-dir "{{ keyfile_dir }}/secureboot"
 
 # Generate keypair for signing measurement checks expected in PCR 11.
 [group('keys')]
@@ -76,7 +76,7 @@ gen-keys-pcr:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    pcr_dir="{{keyfile_dir}}/pcr"
+    pcr_dir="{{ keyfile_dir }}/pcr"
     rm -rf "$pcr_dir"
     mkdir -p "$pcr_dir"
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
@@ -89,7 +89,7 @@ gen-keys-luks:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    luks_dir="{{keyfile_dir}}/luks"
+    luks_dir="{{ keyfile_dir }}/luks"
     rm -rf "$luks_dir"
     mkdir -p "$luks_dir"
     openssl rand -base64 32 > "$luks_dir/luks-recovery-passphrase"
@@ -100,7 +100,7 @@ clean:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    rm -rf {{output_dir}}
+    rm -rf {{ output_dir }}
 
 # Install CLI tools required by justfile recipe.
 [group('environment')]
@@ -123,7 +123,7 @@ install-deps:
     sudo "$pkg_mgr" install -y $pkgs
 
     echo "Installing BlueBuild from container..."
-    podman run --pull always --rm {{bluebuild_image}} | bash
+    podman run --pull always --rm "{{ bluebuild_image }}" | bash
 
     echo "Installing pre-commit hooks..."
     pre-commit install
@@ -145,8 +145,8 @@ gen-containerfile: init_output_dir
     set -euo pipefail
 
     bluebuild generate \
-        -o "{{output_dir}}/Containerfile" \
-        "{{recipe_dir}}/recipe.yml"
+        -o "{{ output_dir }}/Containerfile" \
+        "{{ recipe_dir }}/recipe.yml"
 
 # Build bootc base container image from BlueBuild template recipe.
 [group('container')]
@@ -157,32 +157,27 @@ build-image-base: init_output_dir
     bluebuild build \
         --build-driver podman \
         --run-driver podman \
-        "{{recipe_dir}}/recipe.yml"
+        "{{ recipe_dir }}/recipe.yml"
 
 # Build sealed, secure boot-signed UKI bootc image from BlueBuild base image.
 [group('container')]
-build-image-uki: \
-        (validate_container_exists base_image_name) \
-        (validate_key_exists \
-            "secureboot/sean/db/sean-db.key" "secureboot/sean/db/sean-db.crt" \
-            "secureboot/sean/db/sean-db.auth" "secureboot/sean/KEK/sean-KEK.auth" \
-            "secureboot/sean/PK/sean-PK.auth" "pcr/PCR.key" "pcr/PCR.pem")
+build-image-uki: (validate_container_exists base_image_name) (validate_key_exists "secureboot/sean/db/sean-db.key" "secureboot/sean/db/sean-db.crt" "secureboot/sean/db/sean-db.auth" "secureboot/sean/KEK/sean-KEK.auth" "secureboot/sean/PK/sean-PK.auth" "pcr/PCR.key" "pcr/PCR.pem")
     #!/usr/bin/env bash
     set -euo pipefail
 
-    sb_dir="{{keyfile_dir}}/secureboot/sean"
-    pcr_dir="{{keyfile_dir}}/pcr"
+    sb_dir="{{ keyfile_dir }}/secureboot/sean"
+    pcr_dir="{{ keyfile_dir }}/pcr"
     podman build \
-        -f "{{uki_dir}}/Containerfile" \
-        --build-arg CHUNKAH_IMAGE="{{chunkah_image}}" \
+        -f "{{ uki_dir }}/Containerfile" \
+        --build-arg CHUNKAH_IMAGE="{{ chunkah_image }}" \
         --security-opt label=disable \
         --secret id=sb_db_key,src="$sb_dir/db/sean-db.key" \
         --secret id=sb_db_cert,src="$sb_dir/db/sean-db.crt" \
         --secret id=pcr_key_priv,src="$pcr_dir/PCR.key" \
         --secret id=pcr_key_pub,src="$pcr_dir/PCR.pem" \
         --skip-unused-stages=false \
-        -t "localhost/{{uki_image_name}}:latest" \
-        "{{justfile_dir()}}"
+        -t "localhost/{{ uki_image_name }}:latest" \
+        "{{ justfile_dir() }}"
 
 # Run the specified bootc image interactively.
 [group('container')]
@@ -190,7 +185,7 @@ run-image name: (validate_container_exists name)
     #!/usr/bin/env bash
     set -euo pipefail
 
-    podman run -it localhost/{{name}}:latest /bin/bash
+    podman run -it "localhost/{{ name }}:latest" /bin/bash
 
 # Download pinned Fedora CoreOS QCOW2 for build VM.
 [private]
@@ -198,21 +193,21 @@ fetch-fcos-qcow2: init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
 
-    fcos_qcow2="{{output_dir}}/fedora-coreos-{{fcos_version}}.qcow2"
+    fcos_qcow2="{{ output_dir }}/fedora-coreos-{{ fcos_version }}.qcow2"
     fcos_xz="${fcos_qcow2}.xz"
-    fcos_url="https://builds.coreos.fedoraproject.org/prod/streams/stable/builds/{{fcos_version}}/x86_64/fedora-coreos-{{fcos_version}}-qemu.x86_64.qcow2.xz"
+    fcos_url="https://builds.coreos.fedoraproject.org/prod/streams/stable/builds/{{ fcos_version }}/x86_64/fedora-coreos-{{ fcos_version }}-qemu.x86_64.qcow2.xz"
 
     if [[ -f "$fcos_qcow2" ]]; then
-        echo "Fedora CoreOS {{fcos_version}} already downloaded."
+        echo "Fedora CoreOS {{ fcos_version }} already downloaded."
         exit 0
     fi
 
-    echo "Downloading Fedora CoreOS {{fcos_version}} for VM build..."
+    echo "Downloading Fedora CoreOS {{ fcos_version }} for VM build..."
     curl -fL --retry 3 -o "$fcos_xz" "$fcos_url"
 
-    if ! echo "{{fcos_sha256}}  $fcos_xz" | sha256sum -c -; then
+    if ! echo "{{ fcos_sha256 }}  $fcos_xz" | sha256sum -c -; then
         rm -f "$fcos_xz"
-        echo "ERROR: Fedora CoreOS {{fcos_version}} qcow2 SHA256 mismatch."
+        echo "ERROR: Fedora CoreOS {{ fcos_version }} qcow2 SHA256 mismatch."
         exit 1
     fi
 
@@ -220,21 +215,17 @@ fetch-fcos-qcow2: init_output_dir
 
 # Create a VM and install the sealed UKI image to it via installer image.
 [group('vm')]
-create-vm: \
-        (validate_container_exists uki_image_name) \
-        (validate_key_exists "luks/luks-recovery-passphrase") \
-        init_output_dir \
-        fetch-fcos-qcow2
+create-vm: (validate_container_exists uki_image_name) (validate_key_exists "luks/luks-recovery-passphrase") init_output_dir fetch-fcos-qcow2
     #!/usr/bin/env bash
     set -euo pipefail
 
-    passphrase_file="{{keyfile_dir}}/luks/luks-recovery-passphrase"
-    "{{build_vm_dir}}/create-vm.sh" \
-        --name "{{uki_image_name}}" \
-        --image "localhost/{{uki_image_name}}:latest" \
-        --installer-disk "{{output_dir}}/fedora-coreos-{{fcos_version}}.qcow2" \
+    passphrase_file="{{ keyfile_dir }}/luks/luks-recovery-passphrase"
+    "{{ build_vm_dir }}/create-vm.sh" \
+        --name "{{ uki_image_name }}" \
+        --image "localhost/{{ uki_image_name }}:latest" \
+        --installer-disk "{{ output_dir }}/fedora-coreos-{{ fcos_version }}.qcow2" \
         --luks-passphrase-file "$passphrase_file" \
-        --output-dir "{{output_dir}}" \
+        --output-dir "{{ output_dir }}" \
         --disk-size 20
 
 # Boot a VM built from a sealed UKI.
@@ -243,8 +234,8 @@ launch-vm: (validate_vm_exists uki_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
-    virsh start "{{uki_image_name}}"
-    virt-viewer --connect qemu:///session "{{uki_image_name}}"
+    virsh start "{{ uki_image_name }}"
+    virt-viewer --connect qemu:///session "{{ uki_image_name }}"
 
 # Shutdown a VM built from a sealed UKI.
 [group('vm')]
@@ -252,7 +243,7 @@ shutdown-vm: (validate_vm_exists uki_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
-    virsh shutdown "{{uki_image_name}}"
+    virsh shutdown "{{ uki_image_name }}"
 
 # Destroy a VM built from a sealed UKI.
 [group('vm')]
@@ -260,8 +251,8 @@ destroy-vm: (validate_vm_exists uki_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
-    virsh destroy "{{uki_image_name}}"
-    virsh undefine --nvram --tpm --remove-all-storage "{{uki_image_name}}"
+    virsh destroy "{{ uki_image_name }}"
+    virsh undefine --nvram --tpm --remove-all-storage "{{ uki_image_name }}"
 
 # Show virsh commands used in VM lifecycle.
 [group('vm')]

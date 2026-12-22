@@ -40,6 +40,7 @@ dnf clean all
 rm -vrf /usr/lib/bootupd
 rm -vrf /usr/lib/ostree-boot
 rm -vrf /usr/etc
+# shellcheck disable=SC2114
 rm -vrf /boot
 
 # Apply systemd presets (including our custom bootc ones).
