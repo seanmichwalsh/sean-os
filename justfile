@@ -155,22 +155,15 @@ build-image-uki: \
         (validate_key_exists \
             "secureboot/sean/db/sean-db.key" "secureboot/sean/db/sean-db.crt" \
             "secureboot/sean/db/sean-db.auth" "secureboot/sean/KEK/sean-KEK.auth" \
-            "secureboot/sean/PK/sean-PK.auth" "pcr/PCR.key" "pcr/PCR.pem") \
-        init_output_dir
+            "secureboot/sean/PK/sean-PK.auth" "pcr/PCR.key" "pcr/PCR.pem")
     #!/usr/bin/env bash
     set -euo pipefail
-
-    oci_dir="{{output_dir}}/uki-oci"
-    rm -rf "$oci_dir"
-    mkdir -p "$oci_dir"
 
     sb_dir="{{keyfile_dir}}/secureboot/sean"
     pcr_dir="{{keyfile_dir}}/pcr"
     podman build \
         -f "{{uki_dir}}/Containerfile" \
         --build-arg CHUNKAH_IMAGE="{{chunkah_image}}" \
-        --build-arg CHUNKAH_BUST="$(date +%s)" \
-        --volume "$oci_dir:/run/oci-out" \
         --security-opt label=disable \
         --secret id=sb_db_key,src="$sb_dir/db/sean-db.key" \
         --secret id=sb_db_cert,src="$sb_dir/db/sean-db.crt" \
