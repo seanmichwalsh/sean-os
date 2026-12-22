@@ -125,7 +125,18 @@ install-deps:
     echo "Installing BlueBuild from container..."
     podman run --pull always --rm {{bluebuild_image}} | bash
 
+    echo "Installing pre-commit hooks..."
+    pre-commit install
+
     echo "All dependencies installed."
+
+# Run pre-commit lints.
+[group('environment')]
+lint:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    pre-commit run --all-files --show-diff-on-failure
 
 # Generate raw Containerfile from BlueBuild template recipe.
 [group('container')]

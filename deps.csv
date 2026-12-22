@@ -2,6 +2,10 @@ name,dnf,apt
 curl,curl,curl
 xz,xz,xz-utils
 openssl,openssl,openssl
+pre-commit,pre-commit,pre-commit
+shellcheck,ShellCheck,shellcheck
+yamllint,yamllint,yamllint
+hadolint,hadolint,
 podman,podman,podman
 skopeo,skopeo,skopeo
 qemu,qemu-kvm,qemu-system-x86
