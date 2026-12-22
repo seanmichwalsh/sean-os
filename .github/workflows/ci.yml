@@ -1,5 +1,5 @@
 ---
-name: Validate sean-os
+name: CI
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
 
 jobs:
   validate:
-    name: Build and Test sean-os image
+    name: Validate sean-os
     runs-on: ubuntu-latest
     defaults:
       run:
