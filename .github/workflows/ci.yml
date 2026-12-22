@@ -43,7 +43,9 @@ jobs:
         run: just lint
 
       - name: Build base BlueBuild image
-        run: just build-image-base
+        # BlueBuild names images ghcr.io/<owner>/<name> when it detects GitHub
+        # Actions. Hide that so the image is always localhost/<name>:latest.
+        run: env -u GITHUB_ACTIONS just build-image-base
 
       - name: Build final sealed UKI image
         run: just build-image-uki
