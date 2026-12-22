@@ -1,0 +1,109 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Container images in vars.just",
+      "managerFilePatterns": [
+        "/(^|/)vars\\.just$/"
+      ],
+      "matchStrings": [
+        "_image := \"(?<depName>[^:@\"\\s]+)(?::(?<currentValue>[^@\"\\s]+))?@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "BlueBuild recipe container base images",
+      "managerFilePatterns": [
+        "/^recipes/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "base-image: (?<depName>\\S+)\\s+image-version: (?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Fedora CoreOS QCOW2",
+      "managerFilePatterns": [
+        "/(^|/)vars\\.just$/"
+      ],
+      "matchStrings": [
+        "fcos_version := \"(?<currentValue>[^\"]+)\"\\s+fcos_sha256 := \"(?<currentDigest>[a-f0-9]{64})\""
+      ],
+      "depNameTemplate": "fedora-coreos",
+      "datasourceTemplate": "custom.fcos",
+      "versioningTemplate": "loose"
+    },
+    {
+      "customType": "regex",
+      "description": "hadolint binary",
+      "managerFilePatterns": [
+        "/(^|/)vars\\.just$/"
+      ],
+      "matchStrings": [
+        "hadolint_version := \"(?<currentValue>[^\"]+)\"\\s+hadolint_sha256 := \"(?<currentDigest>[a-f0-9]{64})\""
+      ],
+      "depNameTemplate": "hadolint/hadolint",
+      "datasourceTemplate": "github-release-attachments"
+    }
+  ],
+  "customDatasources": {
+    "fcos": {
+      "defaultRegistryUrlTemplate": "https://builds.coreos.fedoraproject.org/streams/stable.json",
+      "transformTemplates": [
+        "{\"releases\": [{\"version\": architectures.x86_64.artifacts.qemu.release, \"digest\": architectures.x86_64.artifacts.qemu.formats.\"qcow2.xz\".disk.sha256}]}"
+      ]
+    }
+  },
+  /*
+   * Order matters, later rules override earlier ones. Rules resolve as follows:
+   *   1. Secureblue base images are bumped daily.
+   *   2. Non-base deps that are NOT GitHub composite actions are bumped on Mondays.
+   *   3. GitHub composite actions are bumped iff it is a Monday AND they are more
+   *      than 7 days old.
+   */
+  "packageRules": [
+    {
+      "description": "Wait a week before proposing new GitHub releases, so bad ones can be caught",
+      "matchDatasources": [
+        "github-tags",
+        "github-releases",
+        "github-release-attachments"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Build tooling, updated every Monday (UTC)",
+      "matchPackageNames": [
+        "*"
+      ],
+      "groupName": "tooling",
+      "schedule": [
+        "* * * * 1"
+      ]
+    },
+    {
+      "description": "Secureblue base image, updated on every run for security fixes",
+      "matchPackageNames": [
+        "ghcr.io/secureblue/silverblue-main-hardened"
+      ],
+      "groupName": "base image",
+      "schedule": [
+        "at any time"
+      ]
+    }
+  ]
+}
