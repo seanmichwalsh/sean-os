@@ -89,7 +89,7 @@ clean:
 
     rm -rf {{output_dir}}
 
-# Install CLI tools required by build recipes.
+# Install CLI tools required by justfile recipe.
 [group('environment')]
 install-deps:
     #!/usr/bin/env bash
@@ -114,7 +114,7 @@ install-deps:
 
     echo "All dependencies installed."
 
-# Generate raw Containerfile from BlueBuild template recipes.
+# Generate raw Containerfile from BlueBuild template recipe.
 [group('container')]
 gen-containerfile: init_output_dir
     #!/usr/bin/env bash
@@ -124,9 +124,9 @@ gen-containerfile: init_output_dir
         -o "{{output_dir}}/Containerfile" \
         "{{recipe_dir}}/recipe.yml"
 
-# Build bootc compatible base container image from BlueBuild template recipes.
+# Build bootc base container image from BlueBuild template recipe.
 [group('container')]
-build-base-container: init_output_dir
+build-image-base: init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -135,9 +135,9 @@ build-base-container: init_output_dir
         --run-driver podman \
         "{{recipe_dir}}/recipe.yml"
 
-# Build sealed, secure boot-signed UKI image from the BlueBuild base image.
+# Build sealed, secure boot-signed UKI bootc image from BlueBuild base image.
 [group('container')]
-build-uki-container: init_output_dir (validate_container_exists base_image_name)
+build-image-uki: init_output_dir (validate_container_exists base_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -180,21 +180,13 @@ build-uki-container: init_output_dir (validate_container_exists base_image_name)
         -t "localhost/{{uki_image_name}}:latest" \
         "{{justfile_dir()}}"
 
-# Run base bootc image interactively.
+# Run the specified bootc image interactively.
 [group('container')]
-run-base-container: (validate_container_exists base_image_name)
+run-image name: (validate_container_exists name)
     #!/usr/bin/env bash
     set -euo pipefail
 
-    podman run -it localhost/{{base_image_name}}:latest /bin/bash
-
-# Run sealed, secure boot-signed UKI image interactively.
-[group('container')]
-run-uki-container: (validate_container_exists uki_image_name)
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    podman run -it localhost/{{uki_image_name}}:latest /bin/bash
+    podman run -it localhost/{{name}}:latest /bin/bash
 
 # Download pinned Fedora CoreOS QCOW2 for build VM.
 [private]
