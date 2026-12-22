@@ -1,5 +1,5 @@
 # Pinned build tooling container images.
-bluebuild_image := "ghcr.io/blue-build/cli@sha256:9761fee03b09fdcc99c3f72addf16bd10a81a6afd5c9600a1a53c8c29c2f7f6c"
+bluebuild_image := "ghcr.io/blue-build/cli@sha256:46153cc9a0089aaed427b306fdbcfdc915f7653d094d40a03ed32213b5edbf34"
 chunkah_image := "quay.io/coreos/chunkah@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523"
 
 # Pinned Fedora CoreOS QCOW2 image version.

@@ -3,6 +3,7 @@ import 'vars.just'
 set default-list := true
 
 output_dir := f"{{justfile_dir()}}/.output"
+recipe_dir := f"{{justfile_dir()}}/recipes"
 keyfile_dir := f"{{justfile_dir()}}/keys"
 uki_dir := f"{{justfile_dir()}}/uki"
 build_vm_dir := f"{{justfile_dir()}}/build-vm"
@@ -105,6 +106,9 @@ install-deps:
     fi
     sudo "$pkg_mgr" install -y $pkgs
 
+    echo "Installing BlueBuild from container..."
+    podman run --pull always --rm {{bluebuild_image}} | bash
+
     echo "All dependencies installed."
 
 # Generate raw Containerfile from BlueBuild template recipes.
@@ -113,17 +117,9 @@ gen-containerfile: _init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
 
-    podman run \
-        --privileged \
-        --rm \
-        --entrypoint bluebuild \
-        -v "{{output_dir}}/bluebuild-storage:/var/lib/containers/storage" \
-        -v "{{justfile_dir()}}:/build" \
-        -w /build \
-        {{bluebuild_image}} \
-        generate \
-        -o /build/.output/Containerfile \
-        /build/recipes/recipe.yml
+    bluebuild generate \
+        -o "{{output_dir}}/Containerfile" \
+        "{{recipe_dir}}/recipe.yml"
 
 # Build bootc compatible base container image from BlueBuild template recipes.
 [group('container')]
@@ -131,21 +127,10 @@ build-base-container: _init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
 
-    mkdir -p {{output_dir}}/bluebuild-storage
-    rm -f "{{output_dir}}/{{base_image_name}}-image.tar"
-
-    podman run \
-        --privileged \
-        --rm \
-        --entrypoint /bin/sh \
-        -v "{{output_dir}}/bluebuild-storage:/var/lib/containers/storage" \
-        -v "{{justfile_dir()}}:/build" \
-        -w /build \
-        {{bluebuild_image}} \
-        -ec 'bluebuild build --build-driver podman --run-driver podman /build/recipes/recipe.yml &&
-            podman save -o /build/.output/{{base_image_name}}-image.tar localhost/{{base_image_name}}:latest'
-
-    podman load -i "{{output_dir}}/{{base_image_name}}-image.tar"
+    bluebuild build \
+        --build-driver podman \
+        --run-driver podman \
+        "{{recipe_dir}}/recipe.yml"
 
 # Build sealed, secure boot-signed UKI image from the BlueBuild base image.
 [group('container')]
