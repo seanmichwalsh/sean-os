@@ -128,7 +128,7 @@ install-deps:
         hadolint_tmp=$(mktemp)
         trap 'rm -f "$hadolint_tmp"' EXIT
         curl -fL --retry 3 -o "$hadolint_tmp" \
-            "https://github.com/hadolint/hadolint/releases/download/v{{ hadolint_version }}/hadolint-linux-x86_64"
+            "https://github.com/hadolint/hadolint/releases/download/{{ hadolint_version }}/hadolint-linux-x86_64"
         echo "{{ hadolint_sha256 }}  $hadolint_tmp" | sha256sum -c -
         sudo install -m 0755 "$hadolint_tmp" /usr/local/bin/hadolint
     fi
