@@ -65,27 +65,33 @@ RUN bootc container lint --fatal-warnings --no-truncate --skip nonempty-run-tmp
 # /kernel/$kver/. The kernel-less rootfs is what gets sealed.
 RUN bootc container split-kernel-and-rootfs --rootfs / --output /kernel
 
-# Use Chunkah to re-layer our bootc container in a way that optimizes layer
-# reuse, rather than following our build layer ordering. Reduces layer
-# invalidation and thus download size when pulling container updates.
+# Use Chunkah to re-layer our OCI container in a way that optimizes layer reuse,
+# rather than following our build layer ordering. Reduces layer invalidation and
+# thus download size when pulling container updates. Prune kernel from the
+# image, which must be absent when calculating our fsverity digest hash.
 #
-# Prune kernel from the image, which must be absent when calculating our
-# fsverity digest hash.
+# Use a bust to force Chunkah to always re-run. The input rootfs is bindmounted,
+# not copied, which Podman doesn't account for when checking for layer
+# invalidation.
 #
-# Write re-chunked OCI image to host. Chunkah has a deferred cleanup function
-# that wipes it after Containerfile build finishes.
+# Containerfiles can't output an image from a RUN step, so we write the
+# re-chunked image to a mounted host dir and pull it in the next layer. The dir
+# must be passed with 'podman build --volume', since Buildah < 1.44 (Podman 5.x
+# on Ubuntu CI runners) discards writes to 'RUN --mount=type=bind,rw' mounts.
 FROM ${CHUNKAH_IMAGE} AS chunkah
+ARG CHUNKAH_BUST
 RUN --mount=type=bind,from=rootfs-base,src=/,target=/chunkah,ro \
-    --mount=type=bind,source=uki,target=/run/out,rw \
+    echo "chunkah build ${CHUNKAH_BUST}" && \
     chunkah build \
         --max-layers 256 \
         --prune /kernel \
         --prune /ostree \
         --prune /sysroot/ostree \
-        --output oci:/run/out/rootfs-oci
+        --output oci:/run/oci-out/rootfs
 
 # Pull our re-chunked, kernel-less rootfs.
-FROM oci:uki/rootfs-oci AS rootfs
+# hadolint ignore=DL3006
+FROM oci:.output/uki-oci/rootfs AS rootfs
 LABEL containers.bootc 1
 ENV container=oci
 STOPSIGNAL SIGRTMIN+3
