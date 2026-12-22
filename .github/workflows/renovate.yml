@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 30
     # Holds the app's private key. Only main can deploy to it, so workflows
     # modified on other branches can't read the key.
-    environment: renovate
+    environment: sean-os Bot
 
     steps:
       - name: Generate app token
