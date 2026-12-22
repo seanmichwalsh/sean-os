@@ -8,13 +8,15 @@ keyfile_dir := f"{{justfile_dir()}}/keys"
 uki_dir := f"{{justfile_dir()}}/uki"
 build_vm_dir := f"{{justfile_dir()}}/build-vm"
 
-_init_output_dir:
+[private]
+init_output_dir:
     #!/usr/bin/env bash
     set -euo pipefail
 
     mkdir -p {{output_dir}}
 
-_validate_container_exists name:
+[private]
+validate_container_exists name:
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -24,7 +26,8 @@ _validate_container_exists name:
         exit 1
     fi
 
-_validate_vm_exists name:
+[private]
+validate_vm_exists name:
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -113,7 +116,7 @@ install-deps:
 
 # Generate raw Containerfile from BlueBuild template recipes.
 [group('container')]
-gen-containerfile: _init_output_dir
+gen-containerfile: init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -123,7 +126,7 @@ gen-containerfile: _init_output_dir
 
 # Build bootc compatible base container image from BlueBuild template recipes.
 [group('container')]
-build-base-container: _init_output_dir
+build-base-container: init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -134,7 +137,7 @@ build-base-container: _init_output_dir
 
 # Build sealed, secure boot-signed UKI image from the BlueBuild base image.
 [group('container')]
-build-uki-container: _init_output_dir (_validate_container_exists base_image_name)
+build-uki-container: init_output_dir (validate_container_exists base_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -179,7 +182,7 @@ build-uki-container: _init_output_dir (_validate_container_exists base_image_nam
 
 # Run base bootc image interactively.
 [group('container')]
-run-base-container: (_validate_container_exists base_image_name)
+run-base-container: (validate_container_exists base_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -187,14 +190,15 @@ run-base-container: (_validate_container_exists base_image_name)
 
 # Run sealed, secure boot-signed UKI image interactively.
 [group('container')]
-run-uki-container: (_validate_container_exists uki_image_name)
+run-uki-container: (validate_container_exists uki_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
     podman run -it localhost/{{uki_image_name}}:latest /bin/bash
 
 # Download pinned Fedora CoreOS QCOW2 for build VM.
-_fetch-fcos-qcow2: _init_output_dir
+[private]
+fetch-fcos-qcow2: init_output_dir
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -220,7 +224,7 @@ _fetch-fcos-qcow2: _init_output_dir
 
 # Create a VM and install the sealed UKI image to it via installer image.
 [group('vm')]
-create-vm: _init_output_dir (_validate_container_exists uki_image_name) _fetch-fcos-qcow2
+create-vm: init_output_dir (validate_container_exists uki_image_name) fetch-fcos-qcow2
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -241,7 +245,7 @@ create-vm: _init_output_dir (_validate_container_exists uki_image_name) _fetch-f
 
 # Boot a VM built from a sealed UKI.
 [group('vm')]
-launch-vm: (_validate_vm_exists uki_image_name)
+launch-vm: (validate_vm_exists uki_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -250,7 +254,7 @@ launch-vm: (_validate_vm_exists uki_image_name)
 
 # Shutdown a VM built from a sealed UKI.
 [group('vm')]
-shutdown-vm: (_validate_vm_exists uki_image_name)
+shutdown-vm: (validate_vm_exists uki_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -258,7 +262,7 @@ shutdown-vm: (_validate_vm_exists uki_image_name)
 
 # Destroy a VM built from a sealed UKI.
 [group('vm')]
-destroy-vm: (_validate_vm_exists uki_image_name)
+destroy-vm: (validate_vm_exists uki_image_name)
     #!/usr/bin/env bash
     set -euo pipefail
 
