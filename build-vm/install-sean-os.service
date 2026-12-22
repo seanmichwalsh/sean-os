@@ -13,6 +13,8 @@ Type=oneshot
 LoadCredential=install-sean-os.sh
 LoadCredential=image
 LoadCredential=luks-passphrase
+# Silence systemd's animated job status, which floods the serial log.
+ExecStartPre=-/usr/bin/kill -s RTMIN+21 1
 ExecStart=/bin/bash ${CREDENTIALS_DIRECTORY}/install-sean-os.sh
 StandardOutput=journal+console
 StandardError=journal+console
