@@ -22,7 +22,7 @@ set -euo pipefail
 script_dir=$(dirname "$0")
 conn=qemu:///session
 disk_size=20
-timeout_min=10
+timeout_min=20
 
 while [[ $# -gt 0 ]]; do
     case $1 in
