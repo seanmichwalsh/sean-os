@@ -3,6 +3,6 @@ name: sean-os-base
 description: My custom OS
 
 base-image: ghcr.io/secureblue/silverblue-main-hardened
-image-version: latest@sha256:ad1d7cf5f17ace626c77e2e332abeaddc1d1beccd1992d723317bbe8a8f5f132
+image-version: latest@sha256:fa9dbacc29e6377d9e749acb635d5bd09e34c9d312a919378dd09d00226c44c7
 
 modules: []
