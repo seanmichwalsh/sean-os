@@ -1,0 +1,16 @@
+name,dnf,apt
+curl,curl,curl
+xz,xz,xz-utils
+openssl,openssl,openssl
+podman,podman,podman
+skopeo,skopeo,skopeo
+qemu,qemu-kvm,qemu-system-x86
+qemu-img,qemu-img,qemu-utils
+libvirt,libvirt,libvirt-daemon-system
+virt-install,virt-install,virtinst
+virt-viewer,virt-viewer,virt-viewer
+virtiofsd,virtiofsd,virtiofsd
+efitools,efitools,efitools
+ovmf,edk2-ovmf,ovmf
+swtpm,swtpm,swtpm
+swtpm-tools,swtpm-tools,swtpm-tools

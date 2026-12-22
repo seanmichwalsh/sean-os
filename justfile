@@ -91,30 +91,20 @@ install-deps:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    arch="unknown"
-    if grep -q '^ID=fedora' /etc/os-release >/dev/null 2>&1; then
-        arch="fedora"
-    elif grep -q '^ID=ubuntu' /etc/os-release >/dev/null 2>&1; then
-        arch="ubuntu"
+    source /etc/os-release
+    case "$ID" in
+        fedora) pkg_mgr=dnf; csv_col=2 ;;
+        ubuntu) pkg_mgr=apt; csv_col=3 ;;
+        *) echo "ERROR: Only Fedora and Ubuntu are supported build environments."; exit 1 ;;
+    esac
+
+    echo "Installing system packages from $pkg_mgr..."
+    pkgs=$(tail -n +2 deps.csv | cut -d, -f"$csv_col")
+    if [[ $pkg_mgr == apt ]]; then
+        sudo apt update
     fi
+    sudo "$pkg_mgr" install -y $pkgs
 
-    fedora_pkgs="libvirt podman skopeo virt-install qemu-kvm qemu-img virtiofsd edk2-ovmf xz curl efitools openssl virt-viewer swtpm swtpm-tools"
-    ubuntu_pkgs="libvirt-daemon-system podman skopeo virtinst qemu-system-x86 qemu-utils virtiofsd ovmf xz-utils curl efitools openssl virt-viewer swtpm swtpm-tools"
-
-    for pkg in $([[ $arch == "ubuntu" ]] && echo "$ubuntu_pkgs" || echo "$fedora_pkgs"); do
-        case $arch in
-        "fedora")
-            sudo dnf install -y $pkg
-            ;;
-        "ubuntu")
-            sudo apt install -y $pkg
-            ;;
-        *)
-            echo "ERROR: Only Fedora and Ubuntu are supported build environments."
-            exit 1
-            ;;
-        esac
-    done
     echo "All dependencies installed."
 
 # Generate raw Containerfile from BlueBuild template recipes.
