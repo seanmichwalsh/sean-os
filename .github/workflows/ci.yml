@@ -48,11 +48,12 @@ jobs:
           fi
           echo "KVM is enabled."
 
-      - name: Generate test keys
+      - name: Generate test secrets
         run: |
           just gen-keys-secureboot
           just gen-keys-pcr
           just gen-keys-luks
+          just gen-user-password-hash sean password
 
       - name: Run lints
         run: just lint
