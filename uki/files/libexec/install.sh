@@ -236,11 +236,19 @@ if [[ -n "${users_json}" ]]; then
     create_users "${deploy_root}"
 
     # Files written from this container don't get the installed system's SELinux
-    # labels. Logins fail if /etc/shadow is mislabeled.
-    setfiles -F -r "${deploy_root}" \
-        /etc/selinux/targeted/contexts/files/file_contexts \
-        "${deploy_root}"/etc/{passwd,shadow,group,gshadow,subuid,subgid}{,-} \
-        "${deploy_root}/var/home"
+    # labels. Logins fail if /etc/shadow is mislabeled. Don't use setfiles, which
+    # fails if the installer's policy lacks any label known to the image.
+    #
+    # restorecon silently does nothing without /proc and /sys, so mount them in a
+    # private mount namespace, and check that it sees SELinux as enabled.
+    # shellcheck disable=SC2016
+    unshare --mount bash -euc '
+        mount --bind /proc "$1/proc"
+        mount --rbind /sys "$1/sys"
+        chroot "$1" selinuxenabled
+        chroot "$1" restorecon -v -F -R \
+            /etc/{passwd,shadow,group,gshadow,subuid,subgid}{,-} /var/home
+    ' _ "${deploy_root}"
     umount -R "${deploy_root}"
 fi
 
