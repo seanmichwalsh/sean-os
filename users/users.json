@@ -1,0 +1,3 @@
+[
+  { "userName": "sean", "realName": "Sean Walsh", "uid": 1000, "memberOf": ["wheel", "libvirt"] }
+]
