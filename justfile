@@ -7,6 +7,7 @@ recipe_dir := f"{{ justfile_dir() }}/recipes"
 keyfile_dir := f"{{ justfile_dir() }}/keys"
 uki_dir := f"{{ justfile_dir() }}/uki"
 build_vm_dir := f"{{ justfile_dir() }}/build-vm"
+users_dir := f"{{ justfile_dir() }}/users"
 
 [private]
 init_output_dir:
@@ -93,6 +94,33 @@ gen-keys-luks:
     rm -rf "$luks_dir"
     mkdir -p "$luks_dir"
     openssl rand -base64 32 > "$luks_dir/luks-recovery-passphrase"
+
+# Generate password hash record for a user account.
+[group('keys')]
+gen-user-password-hash user password:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    users_file="{{ users_dir }}/users.json"
+    hashes_file="{{ users_dir }}/password-hashes.json"
+
+    if ! jq -e --arg user "{{ user }}" \
+        'any(.[]; .userName == $user)' "$users_file" > /dev/null; then
+        echo "ERROR: User '{{ user }}' not found in '$users_file'."
+        exit 1
+    fi
+
+    # Create the hashes file if needed, readable only by the current user.
+    if [[ ! -f "$hashes_file" ]]; then
+        (umask 077 && echo '{}' > "$hashes_file")
+    fi
+
+    # Add the user's hash, replacing any existing one.
+    hash=$(printf '%s' "{{ password }}" | mkpasswd --stdin --method=yescrypt)
+    hashes=$(jq --arg user "{{ user }}" --arg hash \
+        "$hash" '.[$user] = $hash' "$hashes_file")
+    echo "$hashes" > "$hashes_file"
+    echo "Saved password hash for '{{ user }}' to '$hashes_file'."
 
 # Remove build directory and output files.
 [group('environment')]
@@ -237,13 +265,25 @@ create-vm: (validate_container_exists uki_image_name) (validate_key_exists "luks
     set -euo pipefail
 
     passphrase_file="{{ keyfile_dir }}/luks/luks-recovery-passphrase"
+
+    users_file="{{ users_dir }}/users.json"
+    user_password_hashes_file="{{ users_dir }}/password-hashes.json"
+    for file in "$users_file" "$user_password_hashes_file"; do
+        if [[ ! -f "$file" ]]; then
+            echo "ERROR: User account file '$file' not found."
+            exit 1
+        fi
+    done
+
     "{{ build_vm_dir }}/create-vm.sh" \
         --name "{{ uki_image_name }}" \
         --image "localhost/{{ uki_image_name }}:latest" \
         --installer-disk "{{ output_dir }}/fedora-coreos-{{ fcos_version }}.qcow2" \
-        --luks-passphrase-file "$passphrase_file" \
         --output-dir "{{ output_dir }}" \
-        --disk-size 20
+        --disk-size 20 \
+        --luks-passphrase-file "$passphrase_file" \
+        --users-file "$users_file" \
+        --user-password-hashes-file "$user_password_hashes_file"
 
 # Boot a VM built from a sealed UKI.
 [group('vm')]

@@ -2,6 +2,7 @@ name,dnf,apt
 curl,curl,curl
 xz,xz,xz-utils
 openssl,openssl,openssl
+mkpasswd,mkpasswd,whois
 pre-commit,pre-commit,pre-commit
 shellcheck,ShellCheck,shellcheck
 yamllint,yamllint,yamllint
