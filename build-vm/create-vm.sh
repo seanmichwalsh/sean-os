@@ -23,17 +23,21 @@ script_dir=$(dirname "$0")
 conn=qemu:///session
 disk_size=20
 timeout_min=20
+users_file=""
+user_pw_hashes_file=""
 
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --name)                 name=$2;             shift 2 ;;
-        --image)                image=$2;            shift 2 ;;
-        --installer-disk)       installer_disk=$2;   shift 2 ;;
-        --luks-passphrase-file) passphrase_file=$2;  shift 2 ;;
-        --output-dir)           output_dir=$2;       shift 2 ;;
-        --disk-size)            disk_size=$2;        shift 2 ;;
-        --timeout)              timeout_min=$2;      shift 2 ;;
-        *) echo "ERROR: Unknown argument '$1'.";      exit 2 ;;
+        --name)                         name=$2;                shift 2 ;;
+        --image)                        image=$2;               shift 2 ;;
+        --installer-disk)               installer_disk=$2;      shift 2 ;;
+        --luks-passphrase-file)         passphrase_file=$2;     shift 2 ;;
+        --users-file)                   users_file=$2;          shift 2 ;;
+        --user-password-hashes-file)    user_pw_hashes_file=$2; shift 2 ;;
+        --output-dir)                   output_dir=$2;          shift 2 ;;
+        --disk-size)                    disk_size=$2;           shift 2 ;;
+        --timeout)                      timeout_min=$2;         shift 2 ;;
+        *) echo "ERROR: Unknown argument '$1'.";                 exit 2 ;;
     esac
 done
 
@@ -42,6 +46,12 @@ done
 : "${installer_disk:?--installer-disk is required}"
 : "${passphrase_file:?--passphrase-file is required}"
 : "${output_dir:?--output-dir is required}"
+
+if [[ -n "${users_file}" && -z "${user_pw_hashes_file}" ]] \
+    || [[ -z "${users_file}" && -n "${user_pw_hashes_file}" ]]; then
+    echo "ERROR: --users-file and --user-password-hashes-file must be passed together."
+    exit 1
+fi
 
 if virsh -c "${conn}" dominfo "${name}" &>/dev/null; then
     echo "ERROR: VM '${name}' already exists."
@@ -95,6 +105,12 @@ credentials=(
     "$(credential getty.auto 0)"
 )
 unset passphrase
+if [[ -n "${users_file}" ]]; then
+    credentials+=(
+        "$(credential users "$(cat "${users_file}")")"
+        "$(credential user-password-hashes "$(cat "${user_pw_hashes_file}")")"
+    )
+fi
 
 # Join credentials as 'oemStrings.entry0=...,oemStrings.entry1=...' arguments
 # for virt-install.
