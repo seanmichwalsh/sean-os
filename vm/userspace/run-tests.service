@@ -1,0 +1,17 @@
+# Systemd service that runs test scripts inside the sean-os VM.
+
+[Unit]
+Description=Run sean-os test scripts
+# Extra-unit credentials are added to the initrd too, run only in real rootfs.
+ConditionPathExists=!/etc/initrd-release
+After=basic.target
+# Power off cleanly, since shutdown is part of what's being tested.
+SuccessAction=poweroff
+FailureAction=poweroff
+
+[Service]
+# Not oneshot, which would hold up the boot that run-tests.sh waits for.
+Type=exec
+LoadCredential=run-tests.sh
+ImportCredential=test-script.*
+ExecStart=/bin/bash ${CREDENTIALS_DIRECTORY}/run-tests.sh
