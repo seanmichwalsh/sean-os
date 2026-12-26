@@ -19,7 +19,7 @@
 
 set -euo pipefail
 
-script_dir=$(dirname "$0")
+userspace_dir="$(dirname "$0")/../userspace"
 conn=qemu:///session
 disk_size=20
 timeout_min=20
@@ -95,11 +95,11 @@ credential() {
 
 credentials=(
     "$(credential systemd.extra-unit.install-sean-os.service \
-        "$(cat "${script_dir}/install-sean-os.service")")"
+        "$(cat "${userspace_dir}/install-sean-os.service")")"
     "$(credential systemd.unit-dropin.multi-user.target \
         $'[Unit]\nWants=install-sean-os.service')"
     "$(credential install-sean-os.sh \
-        "$(cat "${script_dir}/install-sean-os.sh")")"
+        "$(cat "${userspace_dir}/install-sean-os.sh")")"
     "$(credential image "${image}")"
     "$(credential luks-passphrase "${passphrase}")"
     "$(credential getty.auto 0)"

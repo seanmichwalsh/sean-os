@@ -6,7 +6,7 @@ output_dir := f"{{ justfile_dir() }}/.output"
 recipe_dir := f"{{ justfile_dir() }}/recipes"
 keyfile_dir := f"{{ justfile_dir() }}/keys"
 uki_dir := f"{{ justfile_dir() }}/uki"
-build_vm_dir := f"{{ justfile_dir() }}/build-vm"
+vm_dir := f"{{ justfile_dir() }}/vm"
 users_dir := f"{{ justfile_dir() }}/users"
 
 [private]
@@ -275,7 +275,7 @@ create-vm: (validate_container_exists uki_image_name) (validate_key_exists "luks
         fi
     done
 
-    "{{ build_vm_dir }}/create-vm.sh" \
+    "{{ vm_dir }}/scripts/create-vm.sh" \
         --name "{{ uki_image_name }}" \
         --image "localhost/{{ uki_image_name }}:latest" \
         --installer-disk "{{ output_dir }}/fedora-coreos-{{ fcos_version }}.qcow2" \
